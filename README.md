@@ -14,4 +14,8 @@ Abrir `index.html` (o la página de GitHub Pages). Los datos de enero a octubre 
 - Monto: total de la hoja "Tiempos y montos" repartido según las horas facturadas de cada operario.
 - Vehículos: órdenes de reparación distintas.
 
-Las ausencias, feriados y configuración se guardan en el navegador de cada usuario. Usar **Descargar respaldo** para no perderlos.
+## Objetivos y plan de acción
+- En **Cargar datos → Objetivos** se fijan los objetivos de utilización, eficiencia, productividad, monto mensual y vehículos por mes, para el grupo, cada sucursal y cada operario.
+- En **Reporte ejecutivo → Plan de acción** el sistema sugiere acciones según los resultados del período, y se pueden agregar acciones propias. Todo es editable: ámbito, situación, acción, responsable, fecha, estado y seguimiento.
+
+Las ausencias, feriados, objetivos, plan de acción y configuración se guardan en el navegador de cada usuario. Usar **Descargar respaldo** para no perderlos.

@@ -92,7 +92,7 @@ td:first-child{white-space:nowrap}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
 .drop.over{border-color:var(--accent);background:var(--accent-soft)}
 /* Reporte */
-.report{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;max-width:1000px}
+.report{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;max-width:1240px}
 .report h2{font-size:28px}
 .report .rh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:14px}
 .report h4{font-family:var(--f-display);font-size:19px;text-transform:uppercase;margin:22px 0 8px;letter-spacing:.03em;border-bottom:1px solid var(--line);padding-bottom:4px}
@@ -101,7 +101,19 @@ td:first-child{white-space:nowrap}
 .opcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
 .opcard .nm{font-weight:600} .opcard .ix{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--f-mono);font-size:12px;margin:4px 0}
 .opcard p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+table.plan td{vertical-align:top}
+table.plan{font-size:12.5px} table.plan td:nth-child(4) div{min-width:170px} table.plan td:nth-child(5) div{min-width:220px} table.plan td:nth-child(9) div{min-width:150px} table.plan td:nth-child(2) div{min-width:110px}
+table.plan [contenteditable]{min-height:1.5em;padding:3px 5px;border-radius:4px;outline:1px dashed transparent;min-width:90px}
+table.plan [contenteditable]:hover{outline-color:var(--line)}
+table.plan [contenteditable]:focus{outline:2px solid var(--accent);background:var(--bg)}
+table.plan [contenteditable]:empty::before{content:attr(data-ph);color:var(--muted)}
+table.plan select,table.plan input{font-size:12.5px;padding:3px 5px}
+.planhead{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:8px;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.planhead h4{border:0!important;margin:0!important;padding:0!important}
+.est-Cumplida td{opacity:.65} .tag{font-size:11px;color:var(--muted)}
 @media print{
+  table.plan select,table.plan input{border:0;background:none;appearance:none;padding:0}
+  table.plan [contenteditable]:empty::before{content:""}
   header.top,nav,.noprint,.toast{display:none!important}
   body{background:#fff;color:#000}
   .report{border:0;padding:0;max-width:none}
@@ -178,7 +190,20 @@ td:first-child{white-space:nowrap}
     <button class="btn ghost" id="btnCopyRep">Copiar texto</button>
     <span class="note">El reporte usa el año, mes y sucursal elegidos arriba. Imprimir funciona al abrir el archivo HTML en el navegador.</span>
   </div>
-  <div class="report" id="report"></div>
+  <div class="report">
+    <div id="report"></div>
+    <div id="planBox">
+      <div class="planhead"><h4>Plan de acción</h4>
+        <div class="row noprint">
+          <button class="btn" id="btnGenPlan" type="button">Generar acciones sugeridas</button>
+          <button class="btn ghost" id="btnAddPlan" type="button">Agregar acción propia</button>
+          <label class="note" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="planPrev"> Incluir pendientes de períodos anteriores</label>
+        </div>
+      </div>
+      <p class="note noprint">Todos los textos se pueden editar haciendo clic. Las sugeridas salen de los resultados del período; las propias las escribís vos. Se guarda solo.</p>
+      <div class="tbl-wrap"><table id="tPlan" class="plan"></table></div>
+    </div>
+  </div>
 </section>
 
 <!-- AUSENCIAS -->
@@ -222,12 +247,8 @@ td:first-child{white-space:nowrap}
       <p class="note">Sólo los marcados en "Cuenta" se descuentan. Los días no laborables turísticos vienen desmarcados porque el taller suele trabajar.</p>
     </div>
     <div class="panel">
-      <h3>Objetivos y criterios</h3>
-      <div class="row">
-        <label>Objetivo utilización %<input type="number" id="tgUtil" step="1" style="width:110px"></label>
-        <label>Objetivo eficiencia %<input type="number" id="tgEfic" step="1" style="width:110px"></label>
-        <label>Objetivo productividad %<input type="number" id="tgProd" step="1" style="width:110px"></label>
-      </div>
+      <h3>Criterios</h3>
+      <p class="note">Los objetivos se cargan en la pestaña "Cargar datos".</p>
       <div class="row" style="margin-top:12px">
         <label>Mes de cada trabajo según<select id="cfgBase"><option value="f">Fecha de factura</option><option value="o">Fecha de salida de la OR</option></select></label>
       </div>
@@ -254,6 +275,21 @@ td:first-child{white-space:nowrap}
     </div>
     <p class="note">Se actualizan los meses que trae el archivo y se conservan ausencias, feriados y configuración. El monto sale de la hoja "Tiempos y montos", que el DMS da como total del período exportado; por eso conviene exportar <b>un mes por archivo</b> (por ejemplo sólo noviembre): así el valor por hora de cada mes es el real y la evolución en pesos refleja los aumentos de tarifa.</p>
     <div id="impMsg"></div>
+  </div>
+  <div class="panel" id="goalsPanel">
+    <h3>Objetivos</h3>
+    <div class="row">
+      <label>Utilización % (grupo)<input type="number" id="tgUtil" step="1" style="width:120px"></label>
+      <label>Eficiencia % (grupo)<input type="number" id="tgEfic" step="1" style="width:120px"></label>
+      <label>Productividad % (grupo)<input type="number" id="tgProd" step="1" style="width:120px"></label>
+      <label>Monto mensual $ (grupo)<input type="number" id="gMonto" step="100000" min="0" style="width:170px"></label>
+      <label>Vehículos por mes (grupo)<input type="number" id="gVeh" step="1" min="0" style="width:130px"></label>
+    </div>
+    <h3 style="margin-top:16px">Por sucursal</h3>
+    <div class="tbl-wrap"><table id="tGoalSuc"></table></div>
+    <h3 style="margin-top:16px">Por operario</h3>
+    <div class="tbl-wrap"><table id="tGoalOp"></table></div>
+    <p class="note">Los casilleros vacíos toman el objetivo del nivel de arriba (operario → sucursal → grupo). Si el grupo no tiene monto o vehículos cargados, se usa la suma de las sucursales. Los objetivos de monto y vehículos son mensuales: para un acumulado se multiplican por la cantidad de meses. La columna "Real" es el promedio mensual del año elegido, como referencia.</p>
   </div>
   <div class="grid2">
     <div class="panel"><h3>Historial de cargas</h3><div class="tbl-wrap"><table id="tImp"></table></div></div>
@@ -305,10 +341,11 @@ const sucName = i => cleanName(DB.dict.S[i]);
 
 /* ---------- persistencia ---------- */
 function blankDB(){ return {v:1,dict:{S:[],T:[],O:[],W:[]},rows:[],ops:{},abs:[],hol:HOL2026.map(h=>({f:h[0],d:h[1],s:'all',on:!!h[2]})),
-  cfg:{tg:{util:90,efic:100,prod:90},base:'f',vh:{}},rates:{},imports:[],nextId:1}; }
+  cfg:{tg:{util:90,efic:100,prod:90},base:'f',vh:{}},goals:{grp:{},suc:{},op:{}},plan:[],rates:{},imports:[],nextId:1}; }
 function save(){ try{ localStorage.setItem(STORE,JSON.stringify(DB)); }catch(e){ toast('No se pudo guardar en el navegador: '+e.message); } }
+function fixDB(){ DB.goals=DB.goals||{}; DB.goals.grp=DB.goals.grp||{}; DB.goals.suc=DB.goals.suc||{}; DB.goals.op=DB.goals.op||{}; DB.plan=DB.plan||[]; DB.rates=DB.rates||{}; DB.nextId=DB.nextId||1; }
 function load(){
-  try{ const s=localStorage.getItem(STORE); if(s){ DB=JSON.parse(s); return; } }catch(e){}
+  try{ const s=localStorage.getItem(STORE); if(s){ DB=JSON.parse(s); fixDB(); return; } }catch(e){}
   DB=blankDB();
   if(SEED){ DB.dict=SEED.dict; DB.rows=SEED.rows; DB.rates=SEED.rates||{}; DB.imports.push({ts:new Date().toISOString(),file:'Technician_performance (enero–octubre 2026)',n:SEED.rows.length,months:monthsIn(SEED.rows),mode:'inicial',monto:(SEED.montos||[]).reduce((a,b)=>a+b,0)}); ensureOps(); }
   migrateV1();
@@ -413,14 +450,29 @@ function fillFilters(){
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const PAL = () => ['--c1','--c2','--c3','--c4','--c5','--c6'].map(css);
 function palN(n){ const p=PAL(); return Array.from({length:n},(_,i)=>p[i%p.length]); }
-function status(metric,v){
+function tgFor(m,o,sc){
+  const G=DB.goals;
+  if(o!=null && o!=='all'){ const v=+G.op[o]?.[m]; if(v>0) return v; sc=DB.ops[o]?.base; }
+  if(sc!=null && sc!=='all'){ const v=+G.suc[sc]?.[m]; if(v>0) return v; }
+  return DB.cfg.tg[m];
+}
+/* objetivo mensual de monto/vehículos: operario, sucursal (o suma de operarios), grupo (o suma de sucursales) */
+function goalM(m,o,sc){
+  const G=DB.goals;
+  if(o!=null && o!=='all'){ const v=+G.op[o]?.[m]; return v>0?v:null; }
+  if(sc!=null && sc!=='all'){ const v=+G.suc[sc]?.[m]; if(v>0) return v; const t=opsInScope(sc,'all').reduce((a,x)=>a+(+G.op[x]?.[m]||0),0); return t>0?t:null; }
+  const v=+G.grp[m]; if(v>0) return v; const t=sucList().reduce((a,x)=>a+(goalM(m,null,x)||0),0); return t>0?t:null;
+}
+function cumpl(m,real,months,o,sc){ const g=goalM(m,o,sc); if(!g) return null; const tot=g*months.length; return {goal:tot,pct:real/tot*100}; }
+function cumplChip(c){ if(!c) return ''; const k=c.pct>=100?'good':c.pct>=90?'warn':'crit'; return `<span class="chip ${k}">${nf0.format(c.pct)} % del objetivo</span>`; }
+function status(metric,v,o,sc){
   if(v==null) return ['neutral','Sin datos'];
-  const tg=DB.cfg.tg[metric];
+  const tg=tgFor(metric,o,sc);
   if(metric==='efic' && v>150) return ['warn','Revisar fichadas'];
   if(v>=tg) return ['good','En objetivo']; if(v>=tg*0.9) return ['warn','Cerca']; return ['crit','Bajo objetivo'];
 }
-const chip = (m,v) => { const [c,t]=status(m,v); return `<span class="chip ${c}">${t}</span>`; };
-function heatBg(metric,v){ if(v==null) return ''; const [c]=status(metric,v); return `background:var(--${c}-bg)`; }
+const chip = (m,v,o,sc) => { const [c,t]=status(m,v,o,sc); return `<span class="chip ${c}">${t}</span>`; };
+function heatBg(metric,v,o,sc){ if(v==null) return ''; const [c]=status(metric,v,o,sc); return `background:var(--${c}-bg)`; }
 const charts={};
 function mkChart(id,cfg){
   if(charts[id]) charts[id].destroy();
@@ -434,17 +486,18 @@ const pctAxis = {ticks:{callback:v=>v+' %'},grid:{color:()=>css('--line')}};
 /* ---------- TABLERO ---------- */
 function renderTablero(){
   const months=periodMonths(), ops=opsInScope(F.s,F.o), g=groupAgg(ops,months);
-  const tg=DB.cfg.tg;
+  const cO=F.o!=='all'?+F.o:null, cS=F.s;
+  const tg={util:tgFor('util',cO,cS),efic:tgFor('efic',cO,cS),prod:tgFor('prod',cO,cS)};
   const meter=(v,t)=>{ const max=Math.max(150,t*1.3); return `<div class="meter"><i style="width:${Math.min(100,(v||0)/max*100)}%"></i><b style="left:${t/max*100}%"></b></div>`; };
-  const k=(m,lbl)=>`<div class="kpi main"><span class="lbl">${lbl}</span><span class="val">${g[m]==null?'–':nf1.format(g[m])}<small>%</small></span>${meter(g[m],tg[m])}<span class="foot">Objetivo ${tg[m]} % ${chip(m,g[m])}</span></div>`;
+  const k=(m,lbl)=>`<div class="kpi main"><span class="lbl">${lbl}</span><span class="val">${g[m]==null?'–':nf1.format(g[m])}<small>%</small></span>${meter(g[m],tg[m])}<span class="foot">Objetivo ${tg[m]} % ${chip(m,g[m],cO,cS)}</span></div>`;
   const s=(lbl,v,f)=>`<div class="kpi"><span class="lbl">${lbl}</span><span class="val">${v}</span><span class="foot">${f}</span></div>`;
   const scope = F.o!=='all'? opName(+F.o) : F.s!=='all'? sucName(F.s) : 'Grupo';
   $('#kpis').innerHTML = k('util','Utilización')+k('efic','Eficiencia')+k('prod','Productividad')
     + s('Horas facturadas',hrs(g.hf),`${scope} · ${periodLabel()}`)
     + s('Horas trabajadas',hrs(g.ht),`${hrs(g.imp)} h tomadas de facturadas`)
     + s('Horas disponibles',hrs(g.disp),`${hrs(g.fer)} h feriados · ${hrs(g.aus)} h ausencias`)
-    + s('Vehículos atendidos',nf0.format(g.veh),`${g.veh?nf1.format(g.veh/Math.max(1,months.length)):'–'} por mes · ${nf0.format(g.n)} trabajos`);
-  $('#kpis').insertAdjacentHTML('afterbegin',`<div class="kpi money"><span class="lbl">Monto facturado mano de obra</span><span class="val">${money(g.monto)}</span><span class="foot">${scope} · ${periodLabel()} · ${g.tkt?money(g.tkt)+' por vehículo':''} · ${g.mh?money(g.mh)+' por hora':''}</span></div>`);
+    + s('Vehículos atendidos',nf0.format(g.veh),(()=>{ const c=cumpl('veh',g.veh,months,cO,cS); return c?`Objetivo ${nf0.format(c.goal)} ${cumplChip(c)}`:`${nf0.format(g.n)} trabajos`; })());
+  $('#kpis').insertAdjacentHTML('afterbegin',`<div class="kpi money"><span class="lbl">Monto facturado mano de obra</span><span class="val">${money(g.monto)}</span><span class="foot">${scope} · ${periodLabel()} · ${g.tkt?money(g.tkt)+' por vehículo':''} · ${g.mh?money(g.mh)+' por hora':''}${(()=>{ const c=cumpl('monto',g.monto,months,cO,cS); return c?` · Objetivo ${money(c.goal)} ${cumplChip(c)}`:''; })()}</span></div>`);
 
   // barras por operario
   const opsAll=opsInScope(F.s,'all'); const per=opsAll.map(o=>({o,a:opAgg(o,months)}));
@@ -484,8 +537,8 @@ function renderTablero(){
   // tabla
   const head=`<tr><th>Operario</th><th>Sucursal</th><th class="n">Días háb.</th><th class="n">HD</th><th class="n">Ausencias</th><th class="n">HT</th><th class="n">Imput.</th><th class="n">HF</th><th class="n">Garantía</th><th class="n">Vehículos</th><th class="n">Monto $</th><th class="n">$ / vehículo</th><th class="n">Util. %</th><th class="n">Efic. %</th><th class="n">Prod. %</th><th>Estado</th></tr>`;
   const rowsH=per.filter(x=>F.o==='all'||x.o===+F.o).map(({o,a})=>`<tr><td>${esc(opName(o))}</td><td>${esc(sucName(DB.ops[o].base))}</td><td class="n">${a.dias}</td><td class="n">${hrs(a.disp)}</td><td class="n">${hrs(a.aus)}</td><td class="n">${hrs(a.ht)}</td><td class="n">${hrs(a.imp)}</td><td class="n">${hrs(a.hf)}</td><td class="n">${hrs(a.cargo[1])}</td><td class="n">${nf0.format(a.veh)}</td><td class="n">${money(a.monto)}</td><td class="n">${a.tkt?money(a.tkt):'–'}</td>
-    <td class="n" style="${heatBg('util',a.util)}">${pct(a.util)}</td><td class="n" style="${heatBg('efic',a.efic)}">${pct(a.efic)}</td><td class="n" style="${heatBg('prod',a.prod)}">${pct(a.prod)}</td><td>${chip('prod',a.prod)}</td></tr>`).join('');
-  const tot=`<tr class="tot"><td colspan="2">Total ${esc(scope)}</td><td class="n"></td><td class="n">${hrs(g.disp)}</td><td class="n">${hrs(g.aus)}</td><td class="n">${hrs(g.ht)}</td><td class="n">${hrs(g.imp)}</td><td class="n">${hrs(g.hf)}</td><td class="n">${hrs(g.cargo[1])}</td><td class="n">${nf0.format(g.veh)}</td><td class="n">${money(g.monto)}</td><td class="n">${g.tkt?money(g.tkt):'–'}</td><td class="n">${pct(g.util)}</td><td class="n">${pct(g.efic)}</td><td class="n">${pct(g.prod)}</td><td>${chip('prod',g.prod)}</td></tr>`;
+    <td class="n" style="${heatBg('util',a.util,o)}">${pct(a.util)}</td><td class="n" style="${heatBg('efic',a.efic,o)}">${pct(a.efic)}</td><td class="n" style="${heatBg('prod',a.prod,o)}">${pct(a.prod)}</td><td>${chip('prod',a.prod,o)}</td></tr>`).join('');
+  const tot=`<tr class="tot"><td colspan="2">Total ${esc(scope)}</td><td class="n"></td><td class="n">${hrs(g.disp)}</td><td class="n">${hrs(g.aus)}</td><td class="n">${hrs(g.ht)}</td><td class="n">${hrs(g.imp)}</td><td class="n">${hrs(g.hf)}</td><td class="n">${hrs(g.cargo[1])}</td><td class="n">${nf0.format(g.veh)}</td><td class="n">${money(g.monto)}</td><td class="n">${g.tkt?money(g.tkt):'–'}</td><td class="n">${pct(g.util)}</td><td class="n">${pct(g.efic)}</td><td class="n">${pct(g.prod)}</td><td>${chip('prod',g.prod,cO,cS)}</td></tr>`;
   $('#tOps').innerHTML=head+rowsH+tot;
 }
 
@@ -496,8 +549,8 @@ function renderEvolucion(){
   const isPct=['prod','util','efic'].includes(met), isM=['monto','tkt'].includes(met), isN=met==='veh';
   const key={hd:'disp'}[met]||met;
   let series;
-  if(grp==='suc'){ const sl=F.s==='all'?sucList():[+F.s]; series=sl.map(sc=>({name:sucName(sc),vals:yms.map(ym=>groupAgg(opsInScope(sc,F.o),[ym])),tot:groupAgg(opsInScope(sc,F.o),yms)})); }
-  else { series=opsInScope(F.s,F.o).map(o=>({name:opName(o),vals:yms.map(ym=>opAgg(o,[ym])),tot:opAgg(o,yms)})); }
+  if(grp==='suc'){ const sl=F.s==='all'?sucList():[+F.s]; series=sl.map(sc=>({s:sc,name:sucName(sc),vals:yms.map(ym=>groupAgg(opsInScope(sc,F.o),[ym])),tot:groupAgg(opsInScope(sc,F.o),yms)})); }
+  else { series=opsInScope(F.s,F.o).map(o=>({o,name:opName(o),vals:yms.map(ym=>opAgg(o,[ym])),tot:opAgg(o,yms)})); }
   const gAll=yms.map(ym=>groupAgg(opsInScope(F.s,F.o),[ym])), gTot=groupAgg(opsInScope(F.s,F.o),yms);
   const f=v=>isPct?pct(v):isM?(met==='monto'?mm(v):money(v)):isN?nf0.format(v||0):hrs(v);
   const p=PAL();
@@ -507,16 +560,16 @@ function renderEvolucion(){
     options:{scales:{y:isPct?pctAxis:isM?{ticks:{callback:v=>'$'+nf1.format(v/1e6)+'M'}}:{title:{display:true,text:isN?'Vehículos':'Horas'}},x:{grid:{display:false}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${f(c.raw)}`}}}}});
   const label=$('#evMetric').selectedOptions[0].textContent;
   $('#evTitle').textContent=`${label} · ${F.y}`;
-  const st=v=>isPct?heatBg(met,v):'';
+  const st=(v,sr)=>isPct?heatBg(met,v,sr.o,sr.s):'';
   $('#tEv').innerHTML=`<tr><th>${grp==='suc'?'Sucursal':'Operario'}</th>${yms.map(x=>`<th class="n">${MES3[+x.slice(5)-1]}</th>`).join('')}<th class="n">Año</th></tr>`
-   + series.map(s=>`<tr><td>${esc(s.name)}</td>${s.vals.map(a=>`<td class="n" style="${st(a[key])}">${f(a[key])}</td>`).join('')}<td class="n" style="${st(s.tot[key])}"><b>${f(s.tot[key])}</b></td></tr>`).join('')
+   + series.map(s=>`<tr><td>${esc(s.name)}</td>${s.vals.map(a=>`<td class="n" style="${st(a[key],s)}">${f(a[key])}</td>`).join('')}<td class="n" style="${st(s.tot[key],s)}"><b>${f(s.tot[key])}</b></td></tr>`).join('')
    + `<tr class="tot"><td>Total</td>${gAll.map(a=>`<td class="n">${f(a[key])}</td>`).join('')}<td class="n">${f(gTot[key])}</td></tr>`;
 }
 
 /* ---------- REPORTE EJECUTIVO ---------- */
 function deltaTxt(cur,prev,unit='pts'){ if(cur==null||prev==null) return ''; const d=cur-prev; const s=d>=0?'+':'−'; return `${s}${nf1.format(Math.abs(d))} ${unit}`; }
-function opComment(a, g){
-  const tg=DB.cfg.tg, out=[];
+function opComment(a, g, o){
+  const tg={util:tgFor('util',o),efic:tgFor('efic',o),prod:tgFor('prod',o)}, out=[];
   if(a.disp===0) return 'Sin horas disponibles en el período (revisar alta/baja o ausencias).';
   if(a.ht>0 && a.imp/a.ht>0.6) out.push(`${nf0.format(a.imp/a.ht*100)} % de sus horas trabajadas no tienen fichada (se tomaron las facturadas), por lo que la eficiencia real puede ser distinta`);
   if(a.efic>150) out.push('eficiencia muy alta: suele indicar fichadas incompletas');
@@ -531,24 +584,28 @@ function opComment(a, g){
 }
 function prevMonths(){ if(F.m==='all') return null; const m=+F.m, y=F.y; const pm=m===1?12:m-1, py=m===1?y-1:y; return [`${py}-${String(pm).padStart(2,'0')}`]; }
 function renderReporte(){
-  const months=periodMonths(), pm=prevMonths(), tg=DB.cfg.tg;
+  const months=periodMonths(), pm=prevMonths(), tg={...DB.cfg.tg};
   const yearMonths=ymList(F.y).slice(0,lastMonthWithData(F.y));
   const sl = F.s==='all'? sucList() : [+F.s];
   const allOps = opsInScope(F.s,'all');
   const g=groupAgg(allOps,months), gp=pm?groupAgg(allOps,pm):null, gy=groupAgg(allOps,yearMonths);
+  const gS=F.s==='all'?null:F.s; Object.assign(tg,{}); const tgS={util:tgFor('util',null,gS),efic:tgFor('efic',null,gS),prod:tgFor('prod',null,gS)};
   const scopeName = F.s==='all' ? 'Grupo Karam (todas las sucursales)' : sucName(F.s);
-  const kRow=(lbl,a,p,y)=>`<tr><td>${lbl}</td><td class="n">${money(a.monto)}</td><td class="n">${nf0.format(a.veh)}</td><td class="n">${pct(a.util)}</td><td class="n">${pct(a.efic)}</td><td class="n">${pct(a.prod)}</td><td class="n">${hrs(a.hf)}</td><td class="n">${hrs(a.ht)}</td><td class="n">${hrs(a.disp)}</td><td>${chip('prod',a.prod)}</td></tr>`;
+  const kRow=(lbl,a,p,y)=>`<tr><td>${lbl}</td><td class="n">${money(a.monto)}</td><td class="n">${nf0.format(a.veh)}</td><td class="n">${pct(a.util)}</td><td class="n">${pct(a.efic)}</td><td class="n">${pct(a.prod)}</td><td class="n">${hrs(a.hf)}</td><td class="n">${hrs(a.ht)}</td><td class="n">${hrs(a.disp)}</td><td>${chip('prod',a.prod,null,gS)}</td></tr>`;
   const kHead=`<tr><th></th><th class="n">Monto $</th><th class="n">Vehículos</th><th class="n">Utilización</th><th class="n">Eficiencia</th><th class="n">Productividad</th><th class="n">HF</th><th class="n">HT</th><th class="n">HD</th><th>Estado</th></tr>`;
   const per=allOps.map(o=>({o,a:opAgg(o,months),p:pm?opAgg(o,pm):null})).filter(x=>x.a.disp>0||x.a.hf>0);
   const ranked=[...per].filter(x=>x.a.prod!=null).sort((a,b)=>b.a.prod-a.a.prod);
-  const below=ranked.filter(x=>x.a.prod<tg.prod);
+  const below=ranked.filter(x=>x.a.prod<tgFor('prod',x.o));
   const impPct = g.ht? g.imp/g.ht*100 : 0;
   const gar = g.hf? g.cargo[1]/g.hf*100 : 0, intn = g.hf? g.cargo[2]/g.hf*100:0;
   const ausTop=Object.entries(g.ausT).sort((a,b)=>b[1]-a[1]);
   const bul=[];
   bul.push(`Monto facturado de mano de obra: ${money(g.monto)} en ${nf0.format(g.veh)} vehículos (${g.tkt?money(g.tkt):'–'} por vehículo, ${g.mh?money(g.mh):'–'} por hora facturada).${gp&&gp.monto?' Frente al mes anterior: '+(g.monto>=gp.monto?'+':'−')+money(Math.abs(g.monto-gp.monto))+' ('+(g.monto>=gp.monto?'+':'−')+nf1.format(Math.abs(g.monto/gp.monto*100-100))+' %).':''}`);
-  bul.push(`Productividad de ${pct(g.prod)} contra un objetivo de ${tg.prod} %: ${g.prod>=tg.prod?'se cumple':'faltan '+nf1.format(tg.prod-g.prod)+' pts'}. Se facturaron ${hrs(g.hf)} h sobre ${hrs(g.disp)} h disponibles.`);
-  bul.push(`Utilización ${pct(g.util)} (objetivo ${tg.util} %) y eficiencia ${pct(g.efic)} (objetivo ${tg.efic} %).`);
+  { const cm=cumpl('monto',g.monto,months,null,gS), cv=cumpl('veh',g.veh,months,null,gS);
+    if(cm) bul.push(`Objetivo de monto: ${money(cm.goal)}. Cumplimiento ${pct(cm.pct)}${cm.pct<100?' (faltan '+money(cm.goal-g.monto)+')':''}.`);
+    if(cv) bul.push(`Objetivo de vehículos: ${nf0.format(cv.goal)}. Cumplimiento ${pct(cv.pct)}${cv.pct<100?' (faltan '+nf0.format(cv.goal-g.veh)+')':''}.`); }
+  bul.push(`Productividad de ${pct(g.prod)} contra un objetivo de ${tgS.prod} %: ${g.prod>=tgS.prod?'se cumple':'faltan '+nf1.format(tgS.prod-g.prod)+' pts'}. Se facturaron ${hrs(g.hf)} h sobre ${hrs(g.disp)} h disponibles.`);
+  bul.push(`Utilización ${pct(g.util)} (objetivo ${tgS.util} %) y eficiencia ${pct(g.efic)} (objetivo ${tgS.efic} %).`);
   if(gp && gp.prod!=null) bul.push(`Frente a ${MESES[+pm[0].slice(5)-1]}: productividad ${deltaTxt(g.prod,gp.prod)}, horas facturadas ${deltaTxt(g.hf,gp.hf,'h')}.`);
   if(F.m!=='all' && gy.prod!=null) bul.push(`Promedio acumulado del año: productividad ${pct(gy.prod)}, utilización ${pct(gy.util)}, eficiencia ${pct(gy.efic)}.`);
   if(sl.length>1){ const sm=sl.map(sc=>({sc,a:groupAgg(opsInScope(sc,'all'),months)})).sort((a,b)=>b.a.monto-a.a.monto); bul.push(`Monto por sucursal: ${sm.map(x=>`${sucName(x.sc)} ${money(x.a.monto)} (${pct(g.monto?x.a.monto/g.monto*100:0)})`).join(', ')}.`); const sa=sl.map(sc=>({sc,a:groupAgg(opsInScope(sc,'all'),months)})).sort((a,b)=>(b.a.prod||0)-(a.a.prod||0)); bul.push(`Mejor sucursal: ${sucName(sa[0].sc)} (${pct(sa[0].a.prod)}); ${sa.slice(1).map(x=>`${sucName(x.sc)} ${pct(x.a.prod)}`).join(', ')}.`); }
@@ -570,15 +627,89 @@ function renderReporte(){
         `Monto facturado ${money(a.monto)} (${pct(g.monto?a.monto/g.monto*100:0)} del grupo) en ${nf0.format(a.veh)} vehículos, ${a.tkt?money(a.tkt):'–'} por vehículo.`,
         `Horas facturadas ${hrs(a.hf)} (${pct(g.hf?a.hf/g.hf*100:0)} del total), garantía ${pct(a.hf?a.cargo[1]/a.hf*100:0)}.`];
       if(rk.length) b.push(`Mejor: ${opName(rk[0].o)} (${pct(rk[0].a.prod)}). Más bajo: ${opName(rk[rk.length-1].o)} (${pct(rk[rk.length-1].a.prod)}).`);
+      { const cm=cumpl('monto',a.monto,months,null,sc), cv=cumpl('veh',a.veh,months,null,sc); if(cm) b.push(`Monto vs objetivo: ${pct(cm.pct)} (${money(a.monto)} de ${money(cm.goal)}).`); if(cv) b.push(`Vehículos vs objetivo: ${pct(cv.pct)} (${nf0.format(a.veh)} de ${nf0.format(cv.goal)}).`); if(a.prod!=null) b.push(`Objetivo de productividad de la sucursal: ${tgFor('prod',null,sc)} %.`); }
       if(a.aus>0) b.push(`Ausencias: ${hrs(a.aus)} h.`);
-      html+=`<p style="margin:10px 0 2px"><b>${esc(sucName(sc))}</b> ${chip('prod',a.prod)}</p><ul>${b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+      html+=`<p style="margin:10px 0 2px"><b>${esc(sucName(sc))}</b> ${chip('prod',a.prod,null,sc)}</p><ul>${b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
     }
   }
-  html+=`<h4>Desempeño por operario</h4><div class="tbl-wrap"><table><tr><th>#</th><th>Operario</th><th>Sucursal</th><th class="n">Util.</th><th class="n">Efic.</th><th class="n">Prod.</th><th class="n">HF</th><th class="n">Vehíc.</th><th class="n">Monto $</th>${pm?'<th class="n">Δ Prod.</th>':''}<th>Estado</th></tr>`
-    + ranked.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(opName(x.o))}</td><td>${esc(sucName(DB.ops[x.o].base))}</td><td class="n">${pct(x.a.util)}</td><td class="n">${pct(x.a.efic)}</td><td class="n">${pct(x.a.prod)}</td><td class="n">${hrs(x.a.hf)}</td><td class="n">${nf0.format(x.a.veh)}</td><td class="n">${money(x.a.monto)}</td>${pm?`<td class="n">${deltaTxt(x.a.prod,x.p&&x.p.prod)}</td>`:''}<td>${chip('prod',x.a.prod)}</td></tr>`).join('')+`</table></div>`;
-  html+=`<div class="opcards" style="margin-top:12px">`+ranked.map(x=>`<div class="opcard"><div class="nm">${esc(opName(x.o))} <span class="note">· ${esc(sucName(DB.ops[x.o].base))}</span></div><div class="ix"><span>${money(x.a.monto)}</span><span>${nf0.format(x.a.veh)} vehíc.</span><span>U ${pct(x.a.util)}</span><span>E ${pct(x.a.efic)}</span><span>P ${pct(x.a.prod)}</span></div><p>${esc(opComment(x.a,g))}</p></div>`).join('')+`</div>`;
+  html+=`<h4>Desempeño por operario</h4><div class="tbl-wrap"><table><tr><th>#</th><th>Operario</th><th>Sucursal</th><th class="n">Util.</th><th class="n">Efic.</th><th class="n">Prod.</th><th class="n">HF</th><th class="n">Vehíc.</th><th class="n">Monto $</th><th class="n">% obj. $</th>${pm?'<th class="n">Δ Prod.</th>':''}<th>Estado</th></tr>`
+    + ranked.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(opName(x.o))}</td><td>${esc(sucName(DB.ops[x.o].base))}</td><td class="n">${pct(x.a.util)}</td><td class="n">${pct(x.a.efic)}</td><td class="n">${pct(x.a.prod)}</td><td class="n">${hrs(x.a.hf)}</td><td class="n">${nf0.format(x.a.veh)}</td><td class="n">${money(x.a.monto)}</td><td class="n">${(()=>{ const c=cumpl('monto',x.a.monto,months,x.o); return c?pct(c.pct):'–'; })()}</td>${pm?`<td class="n">${deltaTxt(x.a.prod,x.p&&x.p.prod)}</td>`:''}<td>${chip('prod',x.a.prod,x.o)}</td></tr>`).join('')+`</table></div>`;
+  html+=`<div class="opcards" style="margin-top:12px">`+ranked.map(x=>`<div class="opcard"><div class="nm">${esc(opName(x.o))} <span class="note">· ${esc(sucName(DB.ops[x.o].base))}</span></div><div class="ix"><span>${money(x.a.monto)}</span><span>${nf0.format(x.a.veh)} vehíc.</span><span>U ${pct(x.a.util)}</span><span>E ${pct(x.a.efic)}</span><span>P ${pct(x.a.prod)}</span></div><p>${esc(opComment(x.a,g,x.o))}</p></div>`).join('')+`</div>`;
   html+=`<h4>Criterios</h4><p class="note">Utilización = HT ÷ HD. Eficiencia = HF ÷ HT. Productividad = HF ÷ HD. HD = días hábiles × horas/día − feriados − ausencias cargadas. Cuando una línea no tiene horas trabajadas se toman las facturadas. Mes asignado por ${DB.cfg.base==='o'?'fecha de salida de la OR':'fecha de factura'}. Monto: total de la hoja "Tiempos y montos" del DMS repartido según las horas facturadas de cada operario y tipo de cargo (cliente, interna); garantía figura en $ 0 en el DMS. Vehículos = órdenes de reparación distintas. Fuente: reporte "Rendimiento de operarios" del DMS.</p>`;
   $('#report').innerHTML=html;
+  renderPlan();
+}
+
+/* ---------- PLAN DE ACCIÓN ---------- */
+const EST=['Pendiente','En curso','Cumplida','Descartada'];
+const IND=['Monto','Vehículos','Productividad','Utilización','Eficiencia','Fichadas','Ausencias','Garantía','Otro'];
+function perKey(){ return F.m==='all'?`${F.y}-anual`:`${F.y}-${String(F.m).padStart(2,'0')}`; }
+function perName(k){ const [y,m]=k.split('-'); return m==='anual'?`Año ${y}`:`${MES3[+m-1]} ${y}`; }
+function suggestPlan(){
+  const months=periodMonths(), per=perKey(), out=[];
+  const allOps=opsInScope(F.s,'all'), g=groupAgg(allOps,months);
+  const gS=F.s==='all'?null:F.s;
+  const add=(amb,ind,sit,acc,resp)=>out.push({amb,ind,sit,acc,resp});
+  const fm=d=>{ const x=new Date(); x.setDate(x.getDate()+d); return x.toISOString().slice(0,10); };
+  // grupo
+  if(F.s==='all'){
+    const amb='Grupo';
+    const cm=cumpl('monto',g.monto,months); if(cm && cm.pct<100) add(amb,'Monto',`Monto ${money(g.monto)}, ${pct(cm.pct)} del objetivo (${money(cm.goal)}).`,'Revisar presupuestos pendientes y trabajos adicionales no vendidos en recepción; campaña de servicios a clientes sin visita en los últimos 12 meses.','Gerente de posventa');
+    const cv=cumpl('veh',g.veh,months); if(cv && cv.pct<100) add(amb,'Vehículos',`${nf0.format(g.veh)} vehículos, ${pct(cv.pct)} del objetivo (${nf0.format(cv.goal)}).`,'Confirmar turnos 48 h antes para bajar ausentismo de clientes y ofrecer turnos libres a la base de clientes (CRM).','Gerente de posventa');
+    if(g.prod!=null && g.prod<DB.cfg.tg.prod) add(amb,'Productividad',`Productividad del grupo ${pct(g.prod)} contra ${DB.cfg.tg.prod} %.`,'Reunión semanal de producción con los jefes de taller: carga por operario, órdenes demoradas y horas no facturadas.','Gerente de posventa');
+    if(g.ht && g.imp/g.ht>0.2) add(amb,'Fichadas',`${pct(g.imp/g.ht*100)} de las horas trabajadas no tienen fichada en el DMS.`,'Hacer obligatoria la fichada de inicio y fin de cada trabajo; control diario de órdenes cerradas sin horas trabajadas.','Jefes de taller');
+    if(!g.aus) add(amb,'Ausencias','No hay ausencias cargadas en el período.','Cargar vacaciones, licencias y faltas en el sistema para medir la disponibilidad real.','Administración de posventa');
+  }
+  // sucursales
+  for(const sc of (F.s==='all'?sucList():[+F.s])){
+    const so=opsInScope(sc,'all'), a=groupAgg(so,months), amb='Sucursal '+sucName(sc), resp='Jefe de taller '+sucName(sc), tp=tgFor('prod',null,sc);
+    const cm=cumpl('monto',a.monto,months,null,sc); if(cm && cm.pct<100) add(amb,'Monto',`Monto ${money(a.monto)}, ${pct(cm.pct)} del objetivo (${money(cm.goal)}).`,'Seguimiento diario de facturación contra objetivo; impulsar venta de mantenimiento y reparaciones detectadas en recepción.',resp);
+    const cv=cumpl('veh',a.veh,months,null,sc); if(cv && cv.pct<100) add(amb,'Vehículos',`${nf0.format(a.veh)} vehículos, ${pct(cv.pct)} del objetivo (${nf0.format(cv.goal)}).`,'Aumentar la ocupación de agenda: recordatorios de service y recuperación de clientes inactivos.',resp);
+    if(a.prod!=null && a.prod<tp){
+      if(a.util!=null && a.util<tgFor('util',null,sc)) add(amb,'Utilización',`Utilización ${pct(a.util)} contra ${tgFor('util',null,sc)} %: hay horas disponibles sin trabajo asignado.`,'Ajustar la capacidad a la demanda: completar agenda, adelantar trabajos internos y de usados en horas libres.',resp);
+      else add(amb,'Eficiencia',`Eficiencia ${pct(a.efic)}: se aplican más horas de las que se facturan.`,'Revisar órdenes con más horas trabajadas que facturadas, retrabajos y tiempos de tarifa mal cargados.',resp);
+    }
+  }
+  // operarios
+  for(const o of allOps){
+    const a=opAgg(o,months); if(!a.disp && !a.hf) continue;
+    const amb='Operario '+opName(o), resp='Jefe de taller '+sucName(DB.ops[o].base), tu=tgFor('util',o), te=tgFor('efic',o), tp=tgFor('prod',o);
+    if(a.ht>0 && a.imp/a.ht>0.6) add(amb,'Fichadas',`${nf0.format(a.imp/a.ht*100)} % de sus horas sin fichada.`,'Control diario de fichadas del operario y devolución semanal.',resp);
+    else if(a.util!=null && a.util<tu*0.8) add(amb,'Utilización',`Utilización ${pct(a.util)} contra ${tu} %.`,'Asignarle más órdenes y revisar tiempos muertos (espera de repuestos, aprobaciones).',resp);
+    if(a.efic!=null && a.efic<te*0.9 && !(a.ht>0 && a.imp/a.ht>0.6)) add(amb,'Eficiencia',`Eficiencia ${pct(a.efic)} contra ${te} %.`,'Revisar con el operario los trabajos con más horas aplicadas que tarifadas; evaluar capacitación técnica.',resp);
+    const cm=cumpl('monto',a.monto,months,o); if(cm && cm.pct<100) add(amb,'Monto',`Monto ${money(a.monto)}, ${pct(cm.pct)} de su objetivo.`,'Revisar la asignación de trabajos y la carga de horas facturadas en sus órdenes.',resp);
+    else if(a.prod!=null && a.prod<tp*0.7 && !out.some(x=>x.amb===amb)) add(amb,'Productividad',`Productividad ${pct(a.prod)} contra ${tp} %.`,'Analizar con el jefe de taller las causas (falta de trabajo, demoras, fichadas) y fijar una meta mensual.',resp);
+  }
+  let n=0;
+  for(const x of out){
+    if(DB.plan.some(p=>p.per===per && p.amb===x.amb && p.ind===x.ind && p.auto)) continue;
+    DB.plan.push({id:DB.nextId++,per,amb:x.amb,ind:x.ind,sit:x.sit,acc:x.acc,resp:x.resp,fecha:fm(30),est:'Pendiente',seg:'',auto:true}); n++;
+  }
+  save(); renderPlan(); toast(n?`${n} acciones sugeridas agregadas`:'No hay acciones nuevas para sugerir en este período');
+}
+function renderPlan(){
+  const per=perKey(), prev=$('#planPrev').checked;
+  const list=DB.plan.filter(p=>p.per===per || (prev && p.per<per && (p.est==='Pendiente'||p.est==='En curso')))
+    .sort((a,b)=>(a.per===b.per?0:a.per<b.per?-1:1) || ((a.amb.startsWith('Grupo')?0:a.amb.startsWith('Suc')?1:2)-(b.amb.startsWith('Grupo')?0:b.amb.startsWith('Suc')?1:2)) || a.id-b.id);
+  const ce=(p,k,ph)=>`<div contenteditable="true" data-plan="${p.id}" data-k="${k}" data-ph="${ph}">${esc(p[k]||'')}</div>`;
+  $('#tPlan').innerHTML=`<tr><th>Período</th><th>Ámbito</th><th>Indicador</th><th>Situación</th><th>Acción</th><th>Responsable</th><th>Fecha límite</th><th>Estado</th><th>Seguimiento</th><th class="noprint"></th></tr>`
+   + (list.length? list.map(p=>`<tr class="est-${p.est}"><td><span class="tag">${perName(p.per)}${p.auto?'':' · propia'}</span></td><td>${ce(p,'amb','Grupo / sucursal / operario')}</td>
+      <td><select data-plan="${p.id}" data-k="ind">${IND.map(i=>`<option ${i===p.ind?'selected':''}>${i}</option>`).join('')}</select></td>
+      <td>${ce(p,'sit','Qué pasa')}</td><td style="min-width:200px">${ce(p,'acc','Qué se va a hacer')}</td><td>${ce(p,'resp','Quién')}</td>
+      <td><input type="date" data-plan="${p.id}" data-k="fecha" value="${p.fecha||''}"></td>
+      <td><select data-plan="${p.id}" data-k="est">${EST.map(i=>`<option ${i===p.est?'selected':''}>${i}</option>`).join('')}</select></td>
+      <td>${ce(p,'seg','Avance / resultado')}</td><td class="noprint"><button class="btn danger" data-del-plan="${p.id}">Eliminar</button></td></tr>`).join('')
+     : `<tr><td colspan="10" class="note">Todavía no hay acciones para ${perName(per).toLowerCase()}. Tocá "Generar acciones sugeridas" o "Agregar acción propia".</td></tr>`);
+}
+function planSet(t){
+  const p=DB.plan.find(x=>x.id===+t.dataset.plan); if(!p) return;
+  p[t.dataset.k] = t.isContentEditable ? t.innerText.trim() : t.value;
+  clearTimeout(planSet.t); planSet.t=setTimeout(save,400);
+  if(t.dataset.k==='est') t.closest('tr').className='est-'+p.est;
+}
+function planText(){
+  const per=perKey(); const list=DB.plan.filter(p=>p.per===per);
+  return '\n\nPLAN DE ACCIÓN\n'+list.map((p,i)=>`${i+1}. [${p.ind}] ${p.amb}: ${p.acc}\n   Situación: ${p.sit}\n   Responsable: ${p.resp} · Fecha: ${p.fecha?p.fecha.split('-').reverse().join('/'):'-'} · Estado: ${p.est}${p.seg?'\n   Seguimiento: '+p.seg:''}`).join('\n');
 }
 
 /* ---------- AUSENCIAS ---------- */
@@ -620,6 +751,17 @@ function renderConfig(){
 
 /* ---------- DATOS ---------- */
 function renderDatos(){
+  const G=DB.goals, yms=ymList(F.y).slice(0,lastMonthWithData(F.y)), nM=Math.max(1,yms.length);
+  $('#tgUtil').value=DB.cfg.tg.util; $('#tgEfic').value=DB.cfg.tg.efic; $('#tgProd').value=DB.cfg.tg.prod;
+  $('#gMonto').value=G.grp.monto||''; $('#gVeh').value=G.grp.veh||'';
+  const ga=groupAgg(opsInScope('all','all'),yms);
+  $('#gMonto').placeholder=G.grp.monto?'':(goalM('monto')?nf0.format(goalM('monto'))+' (suma)':'Real '+nf0.format(ga.monto/nM));
+  $('#gVeh').placeholder=G.grp.veh?'':(goalM('veh')?nf0.format(goalM('veh'))+' (suma)':'Real '+nf0.format(ga.veh/nM));
+  const inp=(lvl,id,k,step,ph,w)=>`<input type="number" min="0" step="${step}" style="width:${w}px" data-goal="${lvl}" data-id="${id}" data-k="${k}" value="${G[lvl][id]?.[k]||''}" placeholder="${ph}">`;
+  $('#tGoalSuc').innerHTML=`<tr><th>Sucursal</th><th class="n">Real $/mes</th><th>Monto mensual $</th><th class="n">Real veh./mes</th><th>Vehículos/mes</th><th>Util. %</th><th>Efic. %</th><th>Prod. %</th></tr>`+sucList().map(sc=>{ const a=groupAgg(opsInScope(sc,'all'),yms);
+    return `<tr><td>${esc(sucName(sc))}</td><td class="n">${money(a.monto/nM)}</td><td>${inp('suc',sc,'monto',100000,'',150)}</td><td class="n">${nf0.format(a.veh/nM)}</td><td>${inp('suc',sc,'veh',1,'',90)}</td><td>${inp('suc',sc,'util',1,DB.cfg.tg.util,70)}</td><td>${inp('suc',sc,'efic',1,DB.cfg.tg.efic,70)}</td><td>${inp('suc',sc,'prod',1,DB.cfg.tg.prod,70)}</td></tr>`; }).join('');
+  $('#tGoalOp').innerHTML=`<tr><th>Operario</th><th>Sucursal</th><th class="n">Real $/mes</th><th>Monto mensual $</th><th class="n">Real veh./mes</th><th>Vehículos/mes</th><th>Prod. %</th></tr>`+opsInScope('all','all').map(o=>{ const a=opAgg(o,yms);
+    return `<tr><td>${esc(opName(o))}</td><td>${esc(sucName(DB.ops[o].base))}</td><td class="n">${money(a.monto/nM)}</td><td>${inp('op',o,'monto',100000,'',150)}</td><td class="n">${nf0.format(a.veh/nM)}</td><td>${inp('op',o,'veh',1,'',90)}</td><td>${inp('op',o,'prod',1,tgFor('prod',null,DB.ops[o].base),70)}</td></tr>`; }).join('');
   $('#tImp').innerHTML=`<tr><th>Fecha de carga</th><th>Archivo</th><th>Meses</th><th class="n">Líneas</th><th class="n">Monto DMS</th><th>Modo</th></tr>`+[...DB.imports].reverse().map(i=>`<tr><td>${new Date(i.ts).toLocaleString('es-AR')}</td><td>${esc(i.file)}</td><td>${i.months.length?i.months[0]+' a '+i.months[i.months.length-1]:''}</td><td class="n">${nf0.format(i.n)}</td><td class="n">${i.monto!=null?money(i.monto):'–'}</td><td>${esc(i.mode)}</td></tr>`).join('');
 }
 function parseDate(v){
@@ -702,10 +844,11 @@ $('#fAus').addEventListener('submit',e=>{ e.preventDefault();
   save(); $('#aNota').value=''; render(); toast('Ausencia agregada'); });
 $('#aOp').addEventListener('change',e=>{ $('#aHoras').value=DB.ops[e.target.value].hd; });
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-del-abs],[data-del-hol],#btnReset'); if(!b) return;
+  const b=e.target.closest('[data-del-abs],[data-del-hol],[data-del-plan],#btnReset'); if(!b) return;
   if(!b.classList.contains('armed')){ b.classList.add('armed'); b.dataset.t=b.textContent; b.textContent='Confirmar'; setTimeout(()=>{ b.classList.remove('armed'); b.textContent=b.dataset.t; },3000); return; }
   if(b.dataset.delAbs){ DB.abs=DB.abs.filter(a=>a.id!==+b.dataset.delAbs); toast('Ausencia eliminada'); }
   else if(b.dataset.delHol){ DB.hol.splice(+b.dataset.delHol,1); toast('Feriado eliminado'); }
+  else if(b.dataset.delPlan){ DB.plan=DB.plan.filter(p=>p.id!==+b.dataset.delPlan); toast('Acción eliminada'); }
   else if(b.id==='btnReset'){ try{localStorage.removeItem(STORE);}catch(_){} load(); toast('Datos iniciales restaurados'); }
   save(); refreshAll();
 });
@@ -714,11 +857,23 @@ $('#v-config').addEventListener('change',e=>{
   if(t.dataset.op){ const c=DB.ops[t.dataset.op], k=t.dataset.k; c[k]= k==='on'?t.checked : (k==='hd'||k==='dw'||k==='base')? +t.value : t.value; fillFilters(); }
   else if(t.dataset.hol){ DB.hol[+t.dataset.hol].on=t.checked; }
   else if(t.dataset.vh){ DB.cfg.vh[t.dataset.vh]=+t.value||0; }
-  else if(t.id==='tgUtil'||t.id==='tgEfic'||t.id==='tgProd'){ DB.cfg.tg[{tgUtil:'util',tgEfic:'efic',tgProd:'prod'}[t.id]]=+t.value; }
   else if(t.id==='cfgBase'){ DB.cfg.base=t.value; buildIndex(); fillFilters(); }
   else return;
   availCache.clear(); save(); toast('Guardado');
 });
+$('#v-datos').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='tgUtil'||t.id==='tgEfic'||t.id==='tgProd'){ DB.cfg.tg[{tgUtil:'util',tgEfic:'efic',tgProd:'prod'}[t.id]]=+t.value||DB.cfg.tg[{tgUtil:'util',tgEfic:'efic',tgProd:'prod'}[t.id]]; }
+  else if(t.id==='gMonto'||t.id==='gVeh'){ DB.goals.grp[t.id==='gMonto'?'monto':'veh']=+t.value||0; }
+  else if(t.dataset.goal){ const L=DB.goals[t.dataset.goal]; L[t.dataset.id]=L[t.dataset.id]||{}; L[t.dataset.id][t.dataset.k]=+t.value||0; }
+  else return;
+  save(); renderDatos(); toast('Objetivo guardado');
+});
+$('#btnGenPlan').onclick=suggestPlan;
+$('#btnAddPlan').onclick=()=>{ const nid=DB.nextId++; DB.plan.push({id:nid,per:perKey(),amb:F.o!=='all'?'Operario '+opName(+F.o):F.s!=='all'?'Sucursal '+sucName(F.s):'Grupo',ind:'Otro',sit:'',acc:'',resp:'',fecha:'',est:'Pendiente',seg:'',auto:false}); save(); renderPlan(); const el=document.querySelector(`#tPlan [data-plan="${nid}"][data-k="acc"]`); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } };
+$('#planPrev').onchange=renderPlan;
+$('#tPlan').addEventListener('input',e=>{ if(e.target.dataset.plan) planSet(e.target); });
+$('#tPlan').addEventListener('change',e=>{ if(e.target.dataset.plan){ planSet(e.target); save(); } });
 $('#fHol').addEventListener('submit',e=>{ e.preventDefault(); DB.hol.push({f:$('#hFecha').value,d:$('#hDesc').value.trim(),s:$('#hSuc').value,on:true}); save(); $('#hDesc').value=''; render(); toast('Feriado agregado'); });
 $('#fileX').addEventListener('change',e=>{ if(e.target.files[0]) importFile(e.target.files[0]); e.target.value=''; });
 const drop=$('#drop');
@@ -726,13 +881,13 @@ const drop=$('#drop');
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) importFile(f); });
 $('#btnExport').onclick=()=>{ const blob=new Blob([JSON.stringify(DB)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`respaldo_produccion_taller_${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('Respaldo descargado'); };
-$('#fileB').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; try{ const d=JSON.parse(await f.text()); if(!d.rows||!d.ops) throw 0; DB=d; DB.rates=DB.rates||{}; save(); refreshAll(); toast('Respaldo restaurado'); }catch(_){ toast('El archivo no es un respaldo válido.'); } e.target.value=''; });
+$('#fileB').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; try{ const d=JSON.parse(await f.text()); if(!d.rows||!d.ops) throw 0; DB=d; fixDB(); save(); refreshAll(); toast('Respaldo restaurado'); }catch(_){ toast('El archivo no es un respaldo válido.'); } e.target.value=''; });
 $('#btnPrint').onclick=()=>window.print();
-$('#btnCopyRep').onclick=()=>{ const t=$('#report').innerText; navigator.clipboard?.writeText(t).then(()=>toast('Texto copiado'),()=>{ const r=document.createRange(); r.selectNodeContents($('#report')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Texto seleccionado: copialo con Ctrl+C'); }); };
+$('#btnCopyRep').onclick=()=>{ const t=$('#report').innerText+planText(); navigator.clipboard?.writeText(t).then(()=>toast('Texto copiado'),()=>{ const r=document.createRange(); r.selectNodeContents($('#report')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Texto seleccionado: copialo con Ctrl+C'); }); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render());
 new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
-load(); ensureOps();
+load(); fixDB(); ensureOps();
 F.m = (()=>{ const ys=dataYears(); return ys.length? lastMonthWithData(ys[ys.length-1]) : 'all'; })();
 refreshAll();
 </script>
