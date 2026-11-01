@@ -1,9 +1,30 @@
 # Producción del Taller · Karam Automotores
 
-Sistema web para medir utilización, eficiencia, productividad y monto facturado del taller (Casa Central, Sucursal Catamarca y Quick Lane La Rioja), a partir del reporte "Rendimiento de operarios" (Technician performance) del DMS.
+Sistema web multiusuario para medir utilización, eficiencia, productividad, monto facturado y vehículos atendidos del taller (Casa Central, Sucursal Catamarca y Quick Lane La Rioja), a partir del reporte "Rendimiento de operarios" (Technician performance) del DMS.
 
-## Uso
-Abrir `index.html` (o la página de GitHub Pages). Los datos de enero a octubre de 2026 vienen incluidos. Para actualizar, ir a **Cargar datos** y subir el Excel exportado del DMS.
+- Cada usuario entra con email y clave.
+- El administrador ve todo, carga el Excel, fija objetivos y da permisos.
+- Un usuario de sucursal ve sólo sus sucursales y, si tiene permiso, carga ausencias y el plan de acción de ellas.
+- Los datos viven en una base Supabase con seguridad por fila: el servidor sólo entrega a cada usuario las filas de sus sucursales.
+
+## Puesta en marcha (una sola vez)
+
+1. **Crear el proyecto.** Entrá a https://supabase.com, tocá *Start your project* e ingresá con tu cuenta de GitHub. Tocá *New project* y completá:
+   - Name: `produccion-taller`
+   - Database password: inventá una y guardala.
+   - Region: *South America (São Paulo)*
+
+   Esperá a que termine de crearse (1–2 minutos).
+2. **Crear las tablas.** En el menú izquierdo entrá a *SQL Editor* y tocá *New query*. Pegá todo el contenido de [`supabase_setup.sql`](supabase_setup.sql) y tocá *Run*. Tiene que decir "Success".
+3. **Desactivar la confirmación por email.** Entrá a *Authentication → Sign In / Providers → Email*, desactivá **Confirm email** y guardá. Así los usuarios que crees pueden entrar enseguida.
+4. **Copiar los datos de conexión.** En *Project Settings → API* copiá la **Project URL** y la clave **anon public** (o *publishable*). Esa clave es pública por diseño: la seguridad la da la base.
+5. **Entrar al sistema.** Abrí https://rubenkaram.github.io/producciontaller/
+   - Si te pide la URL y la clave, pegalas.
+   - Después te pide crear el primer administrador.
+6. **Cargar los datos.** En *Cargar datos* podés:
+   - Subir el Excel del DMS, o
+   - Usar *Subir un respaldo a la base* con el respaldo descargado de la versión anterior.
+7. **Crear los usuarios.** En *Usuarios y permisos*, para cada persona elegí nombre, email, clave inicial, sucursales y si puede cargar.
 
 ## Fórmulas
 - Utilización = horas trabajadas ÷ horas disponibles × 100
@@ -13,9 +34,3 @@ Abrir `index.html` (o la página de GitHub Pages). Los datos de enero a octubre 
 - Si una línea no tiene horas trabajadas, se toman las facturadas.
 - Monto: total de la hoja "Tiempos y montos" repartido según las horas facturadas de cada operario.
 - Vehículos: órdenes de reparación distintas.
-
-## Objetivos y plan de acción
-- En **Cargar datos → Objetivos** se fijan los objetivos de utilización, eficiencia, productividad, monto mensual y vehículos por mes, para el grupo, cada sucursal y cada operario.
-- En **Reporte ejecutivo → Plan de acción** el sistema sugiere acciones según los resultados del período, y se pueden agregar acciones propias. Todo es editable: ámbito, situación, acción, responsable, fecha, estado y seguimiento.
-
-Las ausencias, feriados, objetivos, plan de acción y configuración se guardan en el navegador de cada usuario. Usar **Descargar respaldo** para no perderlos.
