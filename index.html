@@ -111,7 +111,25 @@ table.plan select,table.plan input{font-size:12.5px;padding:3px 5px}
 .planhead{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:8px;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .planhead h4{border:0!important;margin:0!important;padding:0!important}
 .est-Cumplida td{opacity:.65} .tag{font-size:11px;color:var(--muted)}
+/* reporte individual */
+.indiv{display:flex;flex-direction:column;gap:14px}
+.indiv + .indiv{margin-top:36px;padding-top:24px;border-top:3px solid var(--ink)}
+.ikpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.ikpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.ikpi .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ikpi .val{font-family:var(--f-display);font-size:clamp(22px,2.2vw,30px);overflow-wrap:anywhere;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}
+.ikpi .cmp{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ikpi .rk{font-size:12px;font-weight:600}
+.icharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px}
+.icharts .chartbox{height:260px}
+.icols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.icols ul{margin:4px 0;padding-left:18px} .icols li{margin:3px 0}
+tr.me td{font-weight:700;background:var(--accent-soft)}
+.firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.firmas div{border-top:1px solid var(--ink);padding-top:4px;font-size:12px;color:var(--muted);text-align:center}
 @media print{
+  .indiv + .indiv{break-before:page;border-top:0;margin-top:0;padding-top:0}
+  .icharts .chartbox{height:220px}
   table.plan select,table.plan input{border:0;background:none;appearance:none;padding:0}
   table.plan [contenteditable]:empty::before{content:""}
   header.top,nav,.noprint,.toast{display:none!important}
@@ -226,6 +244,12 @@ body.locked header.top, body.locked main{display:none}
 
 <!-- REPORTE -->
 <section class="view" id="v-reporte" hidden>
+  <div class="row noprint">
+    <label class="note" style="display:flex;flex-direction:column;gap:3px">Tipo de reporte<select id="repTipo"><option value="ejec">Ejecutivo general</option><option value="op">Individual por mecánico</option></select></label>
+    <label class="note" style="display:flex;flex-direction:column;gap:3px" id="repOpL" hidden>Mecánico<select id="repOp"></select></label>
+    <label class="note" style="flex-direction:row;align-items:center;gap:6px;display:flex" id="repOtrasL" hidden><input type="checkbox" id="repOtras"> Comparar con otras sucursales</label>
+    <label class="note" style="flex-direction:row;align-items:center;gap:6px;display:flex" id="repNomL" hidden><input type="checkbox" id="repNombres" checked> Mostrar nombres de compañeros</label>
+  </div>
   <div class="row noprint">
     <button class="btn" id="btnPrint">Imprimir / guardar PDF</button>
     <button class="btn ghost" id="btnCopyRep">Copiar texto</button>
@@ -727,6 +751,9 @@ function opComment(a, g, o){
 }
 function prevMonths(){ if(F.m==='all') return null; const m=+F.m, y=F.y; const pm=m===1?12:m-1, py=m===1?y-1:y; return [`${py}-${String(pm).padStart(2,'0')}`]; }
 function renderReporte(){
+  const ind=$('#repTipo').value==='op';
+  ['repOpL','repNomL'].forEach(id=>$('#'+id).hidden=!ind); $('#repOtrasL').hidden=!ind||sucList().length<2; $('#planBox').hidden=ind;
+  if(ind){ renderIndividual(); return; }
   const months=periodMonths(), pm=prevMonths(), tg={...DB.cfg.tg};
   const yearMonths=ymList(F.y).slice(0,lastMonthWithData(F.y));
   const sl = F.s==='all'? sucList() : [+F.s];
@@ -781,6 +808,94 @@ function renderReporte(){
   html+=`<h4>Criterios</h4><p class="note">Utilización = HT ÷ HD. Eficiencia = HF ÷ HT. Productividad = HF ÷ HD. HD = días hábiles × horas/día − feriados − ausencias cargadas. Cuando una línea no tiene horas trabajadas se toman las facturadas. Mes asignado por ${DB.cfg.base==='o'?'fecha de salida de la OR':'fecha de factura'}. Monto: total de la hoja "Tiempos y montos" del DMS repartido según las horas facturadas de cada operario y tipo de cargo (cliente, interna); garantía figura en $ 0 en el DMS. Vehículos = órdenes de reparación distintas. Fuente: reporte "Rendimiento de operarios" del DMS.</p>`;
   $('#report').innerHTML=html;
   renderPlan();
+}
+
+/* ---------- REPORTE INDIVIDUAL ---------- */
+function renderIndividual(){
+  const ops=opsInScope(F.s,'all').filter(o=>{ const a=opAgg(o,periodMonths()); return a.disp>0||a.hf>0; });
+  const sel=$('#repOp'), cur=sel.value || (F.o!=='all'?String(F.o):'');
+  sel.innerHTML=ops.map(o=>`<option value="${o}">${esc(opName(o))}</option>`).join('')+`<option value="all">Todos (uno por página)</option>`;
+  sel.value = [...sel.options].some(x=>x.value===cur) ? cur : (ops.length?String(ops[0]):'all');
+  const list = sel.value==='all' ? ops : [+sel.value];
+  if(!list.length){ $('#report').innerHTML='<p class="note">No hay mecánicos con datos en el período elegido.</p>'; return; }
+  const jobs=[]; $('#report').innerHTML=list.map(o=>indivHTML(o,jobs)).join('');
+  jobs.forEach(f=>f());
+}
+function indivHTML(o, jobs){
+  const months=periodMonths(), pm=prevMonths(), sc=DB.ops[o].base, otras=$('#repOtras').checked && sucList().length>1, names=$('#repNombres').checked;
+  const yms=ymList(F.y).slice(0,lastMonthWithData(F.y));
+  const mates=opsInScope(sc,'all').map(x=>({o:x,a:opAgg(x,months)})).filter(x=>x.a.disp>0||x.a.hf>0);
+  const me=mates.find(x=>x.o===o) || {o,a:opAgg(o,months)};
+  const a=me.a, ap=pm?opAgg(o,pm):null;
+  const sucA=groupAgg(mates.map(x=>x.o),months), nM=Math.max(1,mates.length);
+  const others=otras?sucList().filter(x=>x!==+sc).map(x=>{ const os=opsInScope(x,'all').map(y=>({o:y,a:opAgg(y,months)})).filter(y=>y.a.disp>0||y.a.hf>0); return {s:x,ops:os,a:groupAgg(os.map(y=>y.o),months)}; }):[];
+  const everyone=otras?mates.concat(...others.map(x=>x.ops)):mates;
+  const byRank=(arr,k)=>[...arr].filter(x=>x.a[k]!=null).sort((p,q)=>q.a[k]-p.a[k]);
+  const pos=(arr,k)=>{ const r=byRank(arr,k); const i=r.findIndex(x=>x.o===o); return i<0?null:{p:i+1,n:r.length,best:r[0]}; };
+  // nombres
+  const order=byRank(mates,'prod').map(x=>x.o); const alias=x=> x===o||names ? opName(x) : 'Compañero '+(order.indexOf(x)+1);
+  const aliasAll=x=> x===o||names ? opName(x) : (+DB.ops[x].base===+sc ? alias(x) : 'Mecánico de '+sucName(DB.ops[x].base));
+  const isPct={util:1,efic:1,prod:1}, fmt=(k,v)=>isPct[k]?pct(v):k==='monto'||k==='tkt'?money(v):nf0.format(v||0);
+  const avgS=k=> isPct[k]?sucA[k] : k==='tkt'?sucA.tkt : sucA[k]/nM;
+  const tile=(k,lbl)=>{ const ps=pos(mates,k), pg=otras?pos(everyone,k):null; const tg=isPct[k]?tgFor(k,o):null; const c=k==='monto'||k==='veh'?cumpl(k,a[k],months,o):null;
+    return `<div class="ikpi"><span class="lbl">${lbl}</span><span class="val">${fmt(k,a[k])}</span>
+      <span class="cmp">Promedio sucursal: ${fmt(k,avgS(k))}</span>
+      ${ps?`<span class="cmp">Mejor sucursal: ${fmt(k,ps.best.a[k])}</span><span class="rk">${ps.p}° de ${ps.n} en ${esc(sucName(sc))}${pg?` · ${pg.p}° de ${pg.n} en el grupo`:''}</span>`:''}
+      ${tg?chip(k,a[k],o):''}${c?cumplChip(c):''}${ap&&ap[k]!=null&&a[k]!=null?`<span class="cmp">Mes anterior: ${fmt(k,ap[k])}</span>`:''}</div>`; };
+  // fortalezas / mejorar
+  const fz=[], mj=[];
+  const sinFich=a.ht>0 && a.imp/a.ht>0.5;
+  [['prod','Productividad'],['efic','Eficiencia'],['util','Utilización']].forEach(([k,l])=>{ if(a[k]==null||sucA[k]==null) return; if(k==='efic'&&sinFich) return; const d=a[k]-sucA[k], tg=tgFor(k,o);
+    if(a[k]>=tg) fz.push(`${l} de ${pct(a[k])}: cumple el objetivo de ${tg} %.`);
+    else if(d>=0) fz.push(`${l} de ${pct(a[k])}: ${nf1.format(d)} pts por encima del promedio de la sucursal.`);
+    if(a[k]<tg) mj.push(`${l}: ${pct(a[k])} contra un objetivo de ${tg} %${d<0?` (${nf1.format(-d)} pts debajo del promedio de la sucursal)`:''}.`); });
+  const mAvg=sucA.monto/nM; if(a.monto>=mAvg) fz.push(`Facturó ${money(a.monto)}, ${pct(mAvg?a.monto/mAvg*100-100:0)} más que el promedio por mecánico de la sucursal.`); else mj.push(`Facturó ${money(a.monto)}, ${pct(mAvg?100-a.monto/mAvg*100:0)} menos que el promedio por mecánico de la sucursal (${money(mAvg)}).`);
+  if(a.ht>0 && a.imp/a.ht>0.5) mj.push(`Registrar la fichada de inicio y fin en cada trabajo: ${nf0.format(a.imp/a.ht*100)} % de sus horas no tienen fichada, por eso la eficiencia se muestra en 100 %.`);
+  if(a.aus>0) mj.push(`Tuvo ${hrs(a.aus)} h de ausencia en el período, que bajan sus horas disponibles.`);
+  // gráficos
+  const id=`i${o}_${Math.random().toString(36).slice(2,7)}`, P=PAL();
+  jobs.push(()=>{
+    const dsI=[{label:opName(o),data:['util','efic','prod'].map(k=>a[k]),backgroundColor:P[0]},
+      {label:'Promedio '+sucName(sc),data:['util','efic','prod'].map(k=>sucA[k]),backgroundColor:P[5]},
+      {label:'Mejor de la sucursal',data:['util','efic','prod'].map(k=>{ const b=byRank(mates,k)[0]; return b?b.a[k]:null; }),backgroundColor:P[2]}];
+    others.forEach((x,i)=>dsI.push({label:'Promedio '+sucName(x.s),data:['util','efic','prod'].map(k=>x.a[k]),backgroundColor:P[[1,3,4][i%3]]}));
+    mkChart(id+'a',{type:'bar',data:{labels:['Utilización','Eficiencia','Productividad'],datasets:dsI},options:{scales:{y:pctAxis,x:{grid:{display:false}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${pct(c.raw)}`}}}}});
+    const mr=byRank(everyone,'monto');
+    mkChart(id+'b',{type:'bar',data:{labels:mr.map(x=>aliasAll(x.o)),datasets:[{label:'Monto facturado',data:mr.map(x=>x.a.monto),backgroundColor:mr.map(x=>x.o===o?P[0]:+DB.ops[x.o].base===+sc?P[5]:P[1])}]},
+      options:{indexAxis:'y',scales:{x:{ticks:{callback:v=>'$'+nf0.format(v/1e6)+'M'}},y:{ticks:{color:css('--ink')},grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>money(c.raw)}}}}});
+    const ev=yms.map(ym=>opAgg(o,[ym])), es=yms.map(ym=>groupAgg(mates.map(x=>x.o),[ym]));
+    const dsE=[{label:opName(o),data:ev.map(x=>x.prod),borderColor:P[0],backgroundColor:P[0],tension:.3,borderWidth:3},{label:'Promedio '+sucName(sc),data:es.map(x=>x.prod),borderColor:P[5],backgroundColor:P[5],tension:.3,borderDash:[5,4]},{label:'Objetivo',data:yms.map(()=>tgFor('prod',o)),borderColor:css('--muted'),borderDash:[2,3],pointRadius:0,borderWidth:1}];
+    others.forEach((x,i)=>dsE.push({label:'Promedio '+sucName(x.s),data:yms.map(ym=>groupAgg(x.ops.map(y=>y.o),[ym]).prod),borderColor:P[[1,3,4][i%3]],backgroundColor:P[[1,3,4][i%3]],tension:.3,borderDash:[2,2]}));
+    mkChart(id+'c',{type:'line',data:{labels:yms.map(x=>MES3[+x.slice(5)-1]),datasets:dsE},options:{scales:{y:pctAxis,x:{grid:{display:false}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${pct(c.raw)}`}}}}});
+    const vr=byRank(everyone,'veh');
+    mkChart(id+'d',{type:'bar',data:{labels:vr.map(x=>aliasAll(x.o)),datasets:[{label:'Vehículos',data:vr.map(x=>x.a.veh),backgroundColor:vr.map(x=>x.o===o?P[0]:+DB.ops[x.o].base===+sc?P[5]:P[1])}]},
+      options:{indexAxis:'y',scales:{y:{ticks:{color:css('--ink')},grid:{display:false}}},plugins:{legend:{display:false}}}});
+  });
+  // tabla comparativa
+  const trow=(x,lbl,cls='')=>`<tr class="${cls}"><td>${esc(lbl)}</td><td class="n">${pct(x.util)}</td><td class="n">${pct(x.efic)}</td><td class="n">${pct(x.prod)}</td><td class="n">${hrs(x.hf)}</td><td class="n">${nf0.format(x.veh)}</td><td class="n">${money(x.monto)}</td><td class="n">${x.tkt?money(x.tkt):'–'}</td></tr>`;
+  const thead=`<tr><th></th><th class="n">Util.</th><th class="n">Efic.</th><th class="n">Prod.</th><th class="n">HF</th><th class="n">Vehíc.</th><th class="n">Monto $</th><th class="n">$ / vehículo</th></tr>`;
+  const legend=`<span class="note">Azul: ${esc(opName(o))} · gris: compañeros de ${esc(sucName(sc))}${otras?' · naranja: otras sucursales':''}</span>`;
+  return `<div class="indiv">
+    <div class="rh"><div><h2>Reporte individual de desempeño</h2><div class="note"><b style="color:var(--ink);font-size:16px">${esc(opName(o))}</b> · ${esc(sucName(sc))} · ${periodLabel()}</div></div><div class="note">Emitido ${new Date().toLocaleDateString('es-AR')}<br>Posventa · Karam Automotores</div></div>
+    <div class="ikpis">${tile('prod','Productividad')}${tile('efic','Eficiencia')}${tile('util','Utilización')}${tile('monto','Monto facturado')}${tile('veh','Vehículos atendidos')}${tile('tkt','$ por vehículo')}</div>
+    <div class="icharts">
+      <div><h3>Índices frente a la sucursal${otras?' y el grupo':''}</h3><div class="chartbox"><canvas id="${id}a"></canvas></div></div>
+      <div><h3>Productividad mes a mes · ${F.y}</h3><div class="chartbox"><canvas id="${id}c"></canvas></div></div>
+      <div><h3>Monto facturado · ranking</h3><div class="chartbox"><canvas id="${id}b"></canvas></div>${legend}</div>
+      <div><h3>Vehículos atendidos · ranking</h3><div class="chartbox"><canvas id="${id}d"></canvas></div>${legend}</div>
+    </div>
+    <div><h3>Comparación con ${names?'sus compañeros':'la sucursal'}</h3><div class="tbl-wrap"><table>${thead}
+      ${byRank(mates,'prod').map(x=>trow(x.a,alias(x.o),x.o===o?'me':'')).join('')}
+      ${trow(sucA,'Total '+sucName(sc),'tot')}
+      ${others.map(x=>trow(x.a,'Total '+sucName(x.s))).join('')}
+    </table></div></div>
+    <div class="icols">
+      <div><h3>Fortalezas</h3>${fz.length?`<ul>${fz.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">Sin fortalezas destacadas en el período.</p>'}</div>
+      <div><h3>Para mejorar</h3>${mj.length?`<ul>${mj.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">Sin puntos a mejorar: cumple todos los objetivos.</p>'}</div>
+    </div>
+    <p class="note">Utilización = horas trabajadas ÷ disponibles. Eficiencia = horas facturadas ÷ trabajadas. Productividad = horas facturadas ÷ disponibles. Promedios de sucursal calculados sobre el total de horas de la sucursal. Monto: estimado según horas facturadas y el total informado por el DMS.</p>
+    <div class="firmas"><div>Firma del mecánico</div><div>Firma del jefe de taller</div></div>
+  </div>`;
 }
 
 /* ---------- PLAN DE ACCIÓN ---------- */
@@ -986,6 +1101,7 @@ $('#fMonth').onchange=e=>{ F.m=e.target.value==='all'?'all':+e.target.value; ren
 $('#fSuc').onchange=e=>{ F.s=e.target.value; F.o='all'; fillFilters(); render(); };
 $('#fOp').onchange=e=>{ F.o=e.target.value; render(); };
 $('#factMode').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; window.FACT_MODE=b.dataset.m; document.querySelectorAll('#factMode button').forEach(x=>x.setAttribute('aria-pressed',x===b)); render(); });
+['repTipo','repOp','repOtras','repNombres'].forEach(id=>$('#'+id).addEventListener('change',render));
 $('#evMetric').onchange=render; $('#evGroup').onchange=render;
 $('#fAus').addEventListener('submit',e=>{ e.preventDefault();
   const d=$('#aDesde').value, h=$('#aHasta').value||d; if(!d) return; if(h<d){ toast('La fecha "hasta" es anterior a "desde".'); return; }
