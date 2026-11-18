@@ -749,6 +749,26 @@ function opComment(a, g, o){
   if(!out.length) return 'Desempeño en línea con el grupo.';
   const s=out.join('; '); return s.charAt(0).toUpperCase()+s.slice(1)+'.';
 }
+/* Promedios diarios y mensuales (taller, sucursal y técnico) */
+function workDaysTaller(months, suc){ const hs=holSet(suc); let n=0; for(const ym of months) for(const d of daysOfMonth(ym)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(w>=1&&w<=5&&!hs.has(d)) n++; } return n; }
+function promediosHTML(allOps, sl, months, yearMonths, order){
+  const avgMonths = F.m==='all' ? months : yearMonths;
+  const f1=v=>v==null?'–':nf1.format(v), d=(v,n)=>n?v/n:null;
+  const row=(lbl,cls,dias,a,nm,ay)=>`<tr${cls?` class="${cls}"`:''}><td>${lbl}</td><td class="n">${nf0.format(dias)}</td><td class="n">${f1(d(a.hf,dias))}</td><td class="n">${f1(d(a.veh,dias))}</td><td class="n">${dias?money(a.monto/dias):'–'}</td><td class="n">${nf0.format(nm)}</td><td class="n">${f1(d(ay.hf,nm))}</td><td class="n">${f1(d(ay.veh,nm))}</td><td class="n">${nm?money(ay.monto/nm):'–'}</td></tr>`;
+  const monthsOf=(ops)=>avgMonths.filter(ym=>{ const a=groupAgg(ops,[ym]); return a.disp>0||a.hf>0; }).length;
+  let rows='';
+  const g=groupAgg(allOps,months), gy=groupAgg(allOps,avgMonths);
+  const sucScope = sl.length===1 ? sl[0] : 'all';
+  rows+=row(sl.length>1?'<b>Taller (grupo)</b>':'<b>Taller</b>','',workDaysTaller(months,sucScope),g,monthsOf(allOps),gy);
+  if(sl.length>1) for(const sc of sl){ const so=opsInScope(sc,'all'); rows+=row(esc(sucName(sc)),'',workDaysTaller(months,sc),groupAgg(so,months),monthsOf(so),groupAgg(so,avgMonths)); }
+  for(const o of order){
+    const a=opAgg(o,months), hd=+DB.ops[o].hd||0, dias=hd?Math.round(a.disp/hd*10)/10:0;
+    const nm=avgMonths.filter(ym=>{ const x=opAgg(o,[ym]); return x.disp>0||x.hf>0; }).length;
+    rows+=row('&nbsp;&nbsp;'+esc(opName(o))+` <span class="note">· ${esc(sucName(DB.ops[o].base))}</span>`,'',dias,a,nm,opAgg(o,avgMonths));
+  }
+  const mLbl = F.m==='all' ? 'del período' : `acumulado ${F.y}`;
+  return `<h4>Promedios diarios y mensuales</h4><div class="tbl-wrap"><table><tr><th></th><th class="n" colspan="4" style="text-align:center">Promedio diario (${esc(periodLabel())})</th><th class="n" colspan="4" style="text-align:center">Promedio mensual (${mLbl})</th></tr><tr><th></th><th class="n">Días</th><th class="n">HF/día</th><th class="n">Vehíc./día</th><th class="n">Monto $/día</th><th class="n">Meses</th><th class="n">HF/mes</th><th class="n">Vehíc./mes</th><th class="n">Monto $/mes</th></tr>${rows}</table></div><p class="note">Días del taller = días hábiles (lunes a viernes) sin feriados. Días del técnico = horas disponibles ÷ horas por día (descuenta feriados y ausencias cargadas). Promedio mensual = total ÷ meses con actividad${F.m==='all'?'':' en lo que va del año'}.</p>`;
+}
 function prevMonths(){ if(F.m==='all') return null; const m=+F.m, y=F.y; const pm=m===1?12:m-1, py=m===1?y-1:y; return [`${py}-${String(pm).padStart(2,'0')}`]; }
 function renderReporte(){
   const ind=$('#repTipo').value==='op';
@@ -802,6 +822,7 @@ function renderReporte(){
       html+=`<p style="margin:10px 0 2px"><b>${esc(sucName(sc))}</b> ${chip('prod',a.prod,null,sc)}</p><ul>${b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
     }
   }
+  html+=promediosHTML(allOps, sl, months, yearMonths, ranked.map(x=>x.o));
   html+=`<h4>Desempeño por operario</h4><div class="tbl-wrap"><table><tr><th>#</th><th>Operario</th><th>Sucursal</th><th class="n">Util.</th><th class="n">Efic.</th><th class="n">Prod.</th><th class="n">HF</th><th class="n">Vehíc.</th><th class="n">Monto $</th><th class="n">% obj. $</th>${pm?'<th class="n">Δ Prod.</th>':''}<th>Estado</th></tr>`
     + ranked.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(opName(x.o))}</td><td>${esc(sucName(DB.ops[x.o].base))}</td><td class="n">${pct(x.a.util)}</td><td class="n">${pct(x.a.efic)}</td><td class="n">${pct(x.a.prod)}</td><td class="n">${hrs(x.a.hf)}</td><td class="n">${nf0.format(x.a.veh)}</td><td class="n">${money(x.a.monto)}</td><td class="n">${(()=>{ const c=cumpl('monto',x.a.monto,months,x.o); return c?pct(c.pct):'–'; })()}</td>${pm?`<td class="n">${deltaTxt(x.a.prod,x.p&&x.p.prod)}</td>`:''}<td>${chip('prod',x.a.prod,x.o)}</td></tr>`).join('')+`</table></div>`;
   html+=`<div class="opcards" style="margin-top:12px">`+ranked.map(x=>`<div class="opcard"><div class="nm">${esc(opName(x.o))} <span class="note">· ${esc(sucName(DB.ops[x.o].base))}</span></div><div class="ix"><span>${money(x.a.monto)}</span><span>${nf0.format(x.a.veh)} vehíc.</span><span>U ${pct(x.a.util)}</span><span>E ${pct(x.a.efic)}</span><span>P ${pct(x.a.prod)}</span></div><p>${esc(opComment(x.a,g,x.o))}</p></div>`).join('')+`</div>`;
