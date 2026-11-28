@@ -147,7 +147,6 @@ body.locked header.top, body.locked main{display:none}
 .userbox{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .userbox .who{color:var(--muted)} .userbox .who b{color:var(--ink)}
 .linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;padding:2px 4px;font-size:13px;text-decoration:underline}
-#pwPanel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-block:6px}
 .sucs{display:flex;gap:10px;flex-wrap:wrap} .sucs label{flex-direction:row!important;align-items:center;gap:4px;color:var(--ink)!important;font-size:13px!important}
 .busy{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);display:grid;place-items:center;z-index:30;font-family:var(--f-display);font-size:22px;text-transform:uppercase}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -168,27 +167,12 @@ body.locked header.top, body.locked main{display:none}
     </form>
     <form id="fLogin" hidden>
       <label>Email<input type="email" id="lEmail" autocomplete="username" required></label>
-      <label>Clave<input type="password" id="lPass" autocomplete="current-password" required></label>
       <button class="btn" type="submit">Ingresar</button>
-      <button class="linkbtn" type="button" id="btnForgot">Olvidé mi clave</button>
-    </form>
-    <form id="fForgot" hidden>
-      <p class="note">Escribí tu email y te mandamos un link para crear una clave nueva.</p>
-      <label>Email<input type="email" id="foEmail" autocomplete="username" required></label>
-      <button class="btn" type="submit">Enviar link</button>
-      <button class="linkbtn" type="button" id="btnBackLogin">Volver a ingresar</button>
-    </form>
-    <form id="fNewPw" hidden>
-      <p class="note">Creá tu clave nueva.</p>
-      <label>Clave nueva (mínimo 6 caracteres)<input type="password" id="npPass" minlength="6" autocomplete="new-password" required></label>
-      <label>Repetir clave<input type="password" id="npPass2" minlength="6" autocomplete="new-password" required></label>
-      <button class="btn" type="submit">Guardar e ingresar</button>
     </form>
     <form id="fFirst" hidden>
       <p class="note">Todavía no hay administrador. Creá tu usuario: va a tener acceso total y podrá dar permisos al resto.</p>
       <label>Nombre<input id="faNombre" required></label>
       <label>Email<input type="email" id="faEmail" required></label>
-      <label>Clave (mínimo 6 caracteres)<input type="password" id="faPass" minlength="6" required></label>
       <button class="btn" type="submit">Crear administrador</button>
     </form>
     <div class="err" id="authErr"></div>
@@ -197,8 +181,7 @@ body.locked header.top, body.locked main{display:none}
 <header class="top">
   <div class="wrap">
     <div class="brand"><h1>Producción del Taller</h1><span class="sub">Karam Automotores · Utilización · Eficiencia · Productividad</span>
-      <div class="userbox"><span class="who" id="meName"></span><button class="linkbtn" id="btnReload" type="button">Actualizar datos</button><button class="linkbtn" id="btnMyPw" type="button">Cambiar mi clave</button><button class="linkbtn" id="btnLogout" type="button">Salir</button></div></div>
-    <form id="pwPanel" hidden><label class="note">Nueva clave <input type="password" id="myPw" minlength="6" required></label><button class="btn" type="submit">Guardar clave</button><button class="linkbtn" type="button" id="pwCancel">Cancelar</button></form>
+      <div class="userbox"><span class="who" id="meName"></span><button class="linkbtn" id="btnReload" type="button">Actualizar datos</button><button class="linkbtn" id="btnLogout" type="button">Salir</button></div></div>
     <div class="filters">
       <label>Año<select id="fYear"></select></label>
       <label>Mes<select id="fMonth"></select></label>
@@ -351,7 +334,6 @@ body.locked header.top, body.locked main{display:none}
     <form id="fNewUser" class="row">
       <label>Nombre<input type="text" id="nuNombre" required></label>
       <label>Email<input type="email" id="nuEmail" required></label>
-      <label>Clave inicial<input type="text" id="nuPass" minlength="6" required placeholder="mínimo 6"></label>
       <label>Rol<select id="nuRol"><option value="usuario">Usuario de sucursal</option><option value="admin">Administrador (ve todo)</option></select></label>
       <label>Sucursales<span class="sucs" id="nuSucs"></span></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="nuCargar" checked> Puede cargar ausencias y plan</label>
@@ -1204,13 +1186,12 @@ async function renderUsuarios(){
   const sucs=allSucCodes();
   $('#nuSucs').innerHTML=sucs.map(([c,n])=>`<label><input type="checkbox" value="${c}"> ${esc(n)}</label>`).join('');
   USERS=await q(sb.from('perfiles').select('*').order('creado'));
-  $('#tUsers').innerHTML=`<tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Sucursales</th><th>Puede cargar</th><th>Activo</th><th>Nueva clave</th><th></th></tr>`+USERS.map(u=>{ const me=u.id===ME.id;
+  $('#tUsers').innerHTML=`<tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Sucursales</th><th>Puede cargar</th><th>Activo</th><th></th></tr>`+USERS.map(u=>{ const me=u.id===ME.id;
     return `<tr data-uid="${u.id}"><td><input type="text" data-u="nombre" value="${esc(u.nombre||'')}" style="width:140px"></td><td>${esc(u.email||'')}</td>
     <td><select data-u="rol" ${me?'disabled':''}><option value="usuario" ${u.rol!=='admin'?'selected':''}>Usuario de sucursal</option><option value="admin" ${u.rol==='admin'?'selected':''}>Administrador</option></select></td>
     <td><span class="sucs">${u.rol==='admin'?'<span class="note">Todas</span>':sucs.map(([c,n])=>`<label><input type="checkbox" data-u="suc" value="${c}" ${(u.sucursales||[]).includes(c)?'checked':''}> ${esc(n)}</label>`).join('')}</span></td>
     <td>${u.rol==='admin'?'<span class="note">Sí</span>':`<input type="checkbox" data-u="puede_cargar" ${u.puede_cargar?'checked':''}>`}</td>
     <td><input type="checkbox" data-u="activo" ${u.activo?'checked':''} ${me?'disabled':''}></td>
-    <td><input type="text" data-pw placeholder="mín. 6" style="width:100px"> <button class="btn ghost" data-setpw type="button">Cambiar</button></td>
     <td>${me?'<span class="note">Vos</span>':`<button class="btn danger" data-del-user="${u.id}">Eliminar</button>`}</td></tr>`; }).join('');
 }
 $('#tUsers').addEventListener('change',async e=>{
@@ -1221,14 +1202,9 @@ $('#tUsers').addEventListener('change',async e=>{
   await q(sb.from('perfiles').update(patch).eq('id',uid)); toast('Permisos guardados');
   if(t.dataset.u==='rol') renderUsuarios();
 });
-$('#tUsers').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-setpw]'); if(!b) return; const tr=b.closest('tr'), inp=tr.querySelector('[data-pw]');
-  if(inp.value.length<6){ toast('La clave debe tener al menos 6 caracteres.'); return; }
-  await q(sb.rpc('admin_set_password',{uid:tr.dataset.uid,clave:inp.value})); inp.value=''; toast('Clave cambiada');
-});
 $('#fNewUser').addEventListener('submit',async e=>{
   e.preventDefault(); const msg=$('#nuMsg'); msg.innerHTML='';
-  const nombre=$('#nuNombre').value.trim(), email=$('#nuEmail').value.trim().toLowerCase(), clave=$('#nuPass').value, rol=$('#nuRol').value;
+  const nombre=$('#nuNombre').value.trim(), email=$('#nuEmail').value.trim().toLowerCase(), clave=PASE, rol=$('#nuRol').value;
   const sucursales=[...$('#nuSucs').querySelectorAll('input:checked')].map(x=>x.value);
   if(rol!=='admin' && !sucursales.length){ msg.innerHTML='<p class="chip crit">Marcá al menos una sucursal.</p>'; return; }
   try{
@@ -1240,7 +1216,7 @@ $('#fNewUser').addEventListener('submit',async e=>{
     await q(sb.rpc('admin_confirmar',{uid}));
     await q(sb.from('perfiles').update({nombre,rol,sucursales,puede_cargar:$('#nuCargar').checked,activo:true}).eq('id',uid));
     e.target.reset(); $('#nuCargar').checked=true;
-    msg.innerHTML=`<p class="chip good">Usuario creado. Pasale a ${esc(nombre)} el link del sistema, su email (${esc(email)}) y la clave inicial.</p>`;
+    msg.innerHTML=`<p class="chip good">Usuario creado. Pasale a ${esc(nombre)} el link del sistema: entra sólo con su email (${esc(email)}).</p>`;
     renderUsuarios();
   }catch(err){ msg.innerHTML=`<p class="chip crit">${esc(err.message==='User already registered'?'Ese email ya tiene un usuario.':err.message)}</p>`; }
   finally{ busy(); }
@@ -1252,26 +1228,34 @@ if(CFG.url.startsWith('__')){ try{ CFG=JSON.parse(localStorage.getItem('karamSup
 const authErr=m=>{ $('#authErr').textContent=m||''; };
 // El link de "Olvidé mi clave" vuelve con #...type=recovery; se detecta antes de que Supabase limpie la dirección.
 let RECOVERY=/type=recovery/.test(location.hash);
-function showAuth(which){ document.body.classList.add('locked'); $('#auth').hidden=false; ['fSetup','fLogin','fFirst','fForgot','fNewPw'].forEach(id=>$('#'+id).hidden=id!==which); }
+// Ingreso sin clave: todos los usuarios usan esta clave interna, que nadie tiene que escribir.
+const PASE='KaramTaller-Ingreso-2026';
+function showAuth(which){ document.body.classList.add('locked'); $('#auth').hidden=false; ['fSetup','fLogin','fFirst'].forEach(id=>$('#'+id).hidden=id!==which); }
 async function boot(){
   if(!CFG.url || CFG.url.startsWith('__')){ showAuth('fSetup'); return; }
   if(typeof supabase==='undefined'){ showAuth(''); authErr('No se pudo cargar la conexión con la base. Revisá internet y recargá la página.'); return; }
   sb=supabase.createClient(CFG.url,CFG.key);
-  sb.auth.onAuthStateChange(ev=>{ if(ev==='PASSWORD_RECOVERY'){ RECOVERY=true; showAuth('fNewPw'); } });
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){ if(RECOVERY) authErr('El link para cambiar la clave venció o ya se usó. Pedí uno nuevo.'); RECOVERY=false; await showLogin(); return; }
-  if(RECOVERY){ showAuth('fNewPw'); $('#npPass').focus(); return; }
+  if(!session){ if(RECOVERY) authErr('El link del correo venció o ya se usó. Escribí tu email de nuevo.'); RECOVERY=false; await showLogin(); return; }
+  if(RECOVERY){ // primer ingreso sin clave: se pasa el usuario a la clave interna
+    RECOVERY=false; const {error}=await sb.auth.updateUser({password:PASE});
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
+    if(error){ showAuth('fLogin'); authErr(error.message); return; } }
   await enter(session.user);
 }
 async function showLogin(){
   showAuth('fLogin');
   try{ const {data}=await sb.rpc('hay_admin'); if(data===false) showAuth('fFirst'); }catch(_){}
 }
+async function pasarTodosSinClave(){ // deja a todos los usuarios con la clave interna, así entran sólo con el email
+  try{ const {data}=await sb.from('perfiles').select('id'); for(const u of data||[]) await sb.rpc('admin_set_password',{uid:u.id,clave:PASE}); }catch(_){}
+}
 async function enter(user){
   const {data:me,error}=await sb.from('perfiles').select('*').eq('id',user.id).maybeSingle();
   if(error||!me){ await sb.auth.signOut(); showAuth('fLogin'); authErr(error?error.message:'Tu usuario no tiene perfil. Pedile acceso al administrador.'); return; }
   if(!me.activo){ await sb.auth.signOut(); showAuth('fLogin'); authErr('Tu usuario todavía no está habilitado. Pedile al administrador que lo active.'); return; }
   ME=me;
+  if(me.rol==='admin') pasarTodosSinClave();
   $('#meName').innerHTML=`<b>${esc(me.nombre||me.email)}</b> · ${isAdmin()?'Administrador':'Usuario de sucursal'}`;
   document.querySelectorAll('#tabs [data-admin]').forEach(b=>b.hidden=!isAdmin());
   try{ $('#btnMigLocal').hidden=!(isAdmin() && localStorage.getItem('karamTaller_v2')); }catch(_){}
@@ -1283,35 +1267,21 @@ async function enter(user){
 }
 $('#fSetup').addEventListener('submit',e=>{ e.preventDefault(); CFG={url:$('#suUrl').value.trim().replace(/\/$/,''),key:$('#suKey').value.trim()}; try{ localStorage.setItem('karamSupa',JSON.stringify(CFG)); }catch(_){} authErr(); boot(); });
 $('#fLogin').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
-  const {data,error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim().toLowerCase(),password:$('#lPass').value});
-  if(error){ authErr(/invalid/i.test(error.message)?'Email o clave incorrectos.':error.message); return; }
-  $('#lPass').value=''; await enter(data.user); });
+  const email=$('#lEmail').value.trim().toLowerCase();
+  const {data,error}=await sb.auth.signInWithPassword({email,password:PASE});
+  if(!error){ await enter(data.user); return; }
+  if(!/invalid/i.test(error.message)){ authErr(error.message); return; }
+  // Usuario que todavía tiene su clave vieja (o email no registrado): se manda un link de una sola vez.
+  const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(r.error){ authErr(/rate|limit|seconds/i.test(r.error.message)?'Se pidieron muchos links seguidos. Esperá unos minutos y probá de nuevo.':r.error.message); return; }
+  authErr('Es tu primer ingreso sin clave: te mandamos un link a '+email+'. Abrilo una sola vez y desde ahí entrás sólo con el email. Si no llega, revisá spam o pedile acceso al administrador.'); });
 $('#fFirst').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
-  const {data,error}=await sb.auth.signUp({email:$('#faEmail').value.trim().toLowerCase(),password:$('#faPass').value,options:{data:{nombre:$('#faNombre').value.trim()}}});
+  const {data,error}=await sb.auth.signUp({email:$('#faEmail').value.trim().toLowerCase(),password:PASE,options:{data:{nombre:$('#faNombre').value.trim()}}});
   if(error){ authErr(error.message); return; }
-  if(!data.session){ const r=await sb.auth.signInWithPassword({email:$('#faEmail').value.trim().toLowerCase(),password:$('#faPass').value}); if(r.error){ authErr('Usuario creado, pero Supabase pide confirmar el email. Desactivá "Confirm email" en Authentication y volvé a ingresar.'); showAuth('fLogin'); return; } return enter(r.data.user); }
+  if(!data.session){ const r=await sb.auth.signInWithPassword({email:$('#faEmail').value.trim().toLowerCase(),password:PASE}); if(r.error){ authErr('Usuario creado, pero Supabase pide confirmar el email. Desactivá "Confirm email" en Authentication y volvé a ingresar.'); showAuth('fLogin'); return; } return enter(r.data.user); }
   await enter(data.user); });
-$('#btnForgot').onclick=()=>{ authErr(); $('#foEmail').value=$('#lEmail').value; showAuth('fForgot'); $('#foEmail').focus(); };
-$('#btnBackLogin').onclick=()=>{ authErr(); showAuth('fLogin'); };
-$('#fForgot').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
-  const email=$('#foEmail').value.trim().toLowerCase();
-  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-  if(error){ authErr(/rate|limit|seconds/i.test(error.message)?'Se pidieron muchos links seguidos. Esperá unos minutos y probá de nuevo.':error.message); return; }
-  showAuth('fLogin'); $('#lEmail').value=email;
-  authErr('Listo: si el email está registrado, te llegó un link para crear tu clave nueva. Revisá también la carpeta de spam.'); });
-$('#fNewPw').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
-  const a=$('#npPass').value, b=$('#npPass2').value;
-  if(a!==b){ authErr('Las dos claves no coinciden.'); return; }
-  const {data,error}=await sb.auth.updateUser({password:a});
-  if(error){ authErr(error.message); return; }
-  $('#npPass').value=$('#npPass2').value=''; RECOVERY=false;
-  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
-  toast('Tu clave fue cambiada'); await enter(data.user); });
 $('#btnLogout').onclick=async()=>{ await sb.auth.signOut(); location.reload(); };
 $('#btnReload').onclick=async()=>{ await loadRemote(); refreshAll(); toast('Datos actualizados'); };
-$('#btnMyPw').onclick=()=>{ $('#pwPanel').hidden=false; $('#myPw').focus(); };
-$('#pwCancel').onclick=()=>{ $('#pwPanel').hidden=true; };
-$('#pwPanel').addEventListener('submit',async e=>{ e.preventDefault(); const {error}=await sb.auth.updateUser({password:$('#myPw').value}); if(error){ toast(error.message); return; } $('#myPw').value=''; $('#pwPanel').hidden=true; toast('Tu clave fue cambiada'); });
 
 document.body.classList.add('locked');
 DB=blankDB();
