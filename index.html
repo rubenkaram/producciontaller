@@ -170,6 +170,19 @@ body.locked header.top, body.locked main{display:none}
       <label>Email<input type="email" id="lEmail" autocomplete="username" required></label>
       <label>Clave<input type="password" id="lPass" autocomplete="current-password" required></label>
       <button class="btn" type="submit">Ingresar</button>
+      <button class="linkbtn" type="button" id="btnForgot">Olvidé mi clave</button>
+    </form>
+    <form id="fForgot" hidden>
+      <p class="note">Escribí tu email y te mandamos un link para crear una clave nueva.</p>
+      <label>Email<input type="email" id="foEmail" autocomplete="username" required></label>
+      <button class="btn" type="submit">Enviar link</button>
+      <button class="linkbtn" type="button" id="btnBackLogin">Volver a ingresar</button>
+    </form>
+    <form id="fNewPw" hidden>
+      <p class="note">Creá tu clave nueva.</p>
+      <label>Clave nueva (mínimo 6 caracteres)<input type="password" id="npPass" minlength="6" autocomplete="new-password" required></label>
+      <label>Repetir clave<input type="password" id="npPass2" minlength="6" autocomplete="new-password" required></label>
+      <button class="btn" type="submit">Guardar e ingresar</button>
     </form>
     <form id="fFirst" hidden>
       <p class="note">Todavía no hay administrador. Creá tu usuario: va a tener acceso total y podrá dar permisos al resto.</p>
@@ -1237,13 +1250,17 @@ $('#fNewUser').addEventListener('submit',async e=>{
 let CFG={url:SUPA_URL,key:SUPA_KEY};
 if(CFG.url.startsWith('__')){ try{ CFG=JSON.parse(localStorage.getItem('karamSupa'))||CFG; }catch(_){} }
 const authErr=m=>{ $('#authErr').textContent=m||''; };
-function showAuth(which){ document.body.classList.add('locked'); $('#auth').hidden=false; ['fSetup','fLogin','fFirst'].forEach(id=>$('#'+id).hidden=id!==which); }
+// El link de "Olvidé mi clave" vuelve con #...type=recovery; se detecta antes de que Supabase limpie la dirección.
+let RECOVERY=/type=recovery/.test(location.hash);
+function showAuth(which){ document.body.classList.add('locked'); $('#auth').hidden=false; ['fSetup','fLogin','fFirst','fForgot','fNewPw'].forEach(id=>$('#'+id).hidden=id!==which); }
 async function boot(){
   if(!CFG.url || CFG.url.startsWith('__')){ showAuth('fSetup'); return; }
   if(typeof supabase==='undefined'){ showAuth(''); authErr('No se pudo cargar la conexión con la base. Revisá internet y recargá la página.'); return; }
   sb=supabase.createClient(CFG.url,CFG.key);
+  sb.auth.onAuthStateChange(ev=>{ if(ev==='PASSWORD_RECOVERY'){ RECOVERY=true; showAuth('fNewPw'); } });
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){ await showLogin(); return; }
+  if(!session){ if(RECOVERY) authErr('El link para cambiar la clave venció o ya se usó. Pedí uno nuevo.'); RECOVERY=false; await showLogin(); return; }
+  if(RECOVERY){ showAuth('fNewPw'); $('#npPass').focus(); return; }
   await enter(session.user);
 }
 async function showLogin(){
@@ -1274,6 +1291,22 @@ $('#fFirst').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
   if(error){ authErr(error.message); return; }
   if(!data.session){ const r=await sb.auth.signInWithPassword({email:$('#faEmail').value.trim().toLowerCase(),password:$('#faPass').value}); if(r.error){ authErr('Usuario creado, pero Supabase pide confirmar el email. Desactivá "Confirm email" en Authentication y volvé a ingresar.'); showAuth('fLogin'); return; } return enter(r.data.user); }
   await enter(data.user); });
+$('#btnForgot').onclick=()=>{ authErr(); $('#foEmail').value=$('#lEmail').value; showAuth('fForgot'); $('#foEmail').focus(); };
+$('#btnBackLogin').onclick=()=>{ authErr(); showAuth('fLogin'); };
+$('#fForgot').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
+  const email=$('#foEmail').value.trim().toLowerCase();
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(error){ authErr(/rate|limit|seconds/i.test(error.message)?'Se pidieron muchos links seguidos. Esperá unos minutos y probá de nuevo.':error.message); return; }
+  showAuth('fLogin'); $('#lEmail').value=email;
+  authErr('Listo: si el email está registrado, te llegó un link para crear tu clave nueva. Revisá también la carpeta de spam.'); });
+$('#fNewPw').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
+  const a=$('#npPass').value, b=$('#npPass2').value;
+  if(a!==b){ authErr('Las dos claves no coinciden.'); return; }
+  const {data,error}=await sb.auth.updateUser({password:a});
+  if(error){ authErr(error.message); return; }
+  $('#npPass').value=$('#npPass2').value=''; RECOVERY=false;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
+  toast('Tu clave fue cambiada'); await enter(data.user); });
 $('#btnLogout').onclick=async()=>{ await sb.auth.signOut(); location.reload(); };
 $('#btnReload').onclick=async()=>{ await loadRemote(); refreshAll(); toast('Datos actualizados'); };
 $('#btnMyPw').onclick=()=>{ $('#pwPanel').hidden=false; $('#myPw').focus(); };

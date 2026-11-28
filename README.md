@@ -2,7 +2,7 @@
 
 Sistema web multiusuario para medir utilización, eficiencia, productividad, monto facturado y vehículos atendidos del taller (Casa Central, Sucursal Catamarca y Quick Lane La Rioja), a partir del reporte "Rendimiento de operarios" (Technician performance) del DMS.
 
-- Cada usuario entra con email y clave.
+- Cada usuario entra con email y clave. Si se la olvida, toca *Olvidé mi clave* y le llega un link al correo para crear una nueva.
 - El administrador ve todo, carga el Excel, fija objetivos y da permisos.
 - Un usuario de sucursal ve sólo sus sucursales y, si tiene permiso, carga ausencias y el plan de acción de ellas.
 - Los datos viven en una base Supabase con seguridad por fila: el servidor sólo entrega a cada usuario las filas de sus sucursales.
@@ -17,6 +17,7 @@ Sistema web multiusuario para medir utilización, eficiencia, productividad, mon
    Esperá a que termine de crearse (1–2 minutos).
 2. **Crear las tablas.** En el menú izquierdo entrá a *SQL Editor* y tocá *New query*. Pegá todo el contenido de [`supabase_setup.sql`](supabase_setup.sql) y tocá *Run*. Tiene que decir "Success".
 3. **Desactivar la confirmación por email.** Entrá a *Authentication → Sign In / Providers → Email*, desactivá **Confirm email** y guardá. Así los usuarios que crees pueden entrar enseguida.
+3b. **Dirección del sistema (para "Olvidé mi clave").** En *Authentication → URL Configuration* poné en **Site URL** `https://rubenkaram.github.io/producciontaller/` y agregala también en **Redirect URLs**. Así el link del correo vuelve al sistema.
 4. **Copiar los datos de conexión.** En *Project Settings → API* copiá la **Project URL** y la clave **anon public** (o *publishable*). Esa clave es pública por diseño: la seguridad la da la base.
 5. **Entrar al sistema.** Abrí https://rubenkaram.github.io/producciontaller/
    - Si te pide la URL y la clave, pegalas.
