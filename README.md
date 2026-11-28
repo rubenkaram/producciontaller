@@ -2,7 +2,7 @@
 
 Sistema web multiusuario para medir utilización, eficiencia, productividad, monto facturado y vehículos atendidos del taller (Casa Central, Sucursal Catamarca y Quick Lane La Rioja), a partir del reporte "Rendimiento de operarios" (Technician performance) del DMS.
 
-- Cada usuario entra sólo con su email, sin clave. La primera vez, si tenía una clave vieja, le llega un link al correo que abre una sola vez.
+- Cada usuario entra sólo con su email, sin clave.
 - El administrador ve todo, carga el Excel, fija objetivos y da permisos.
 - Un usuario de sucursal ve sólo sus sucursales y, si tiene permiso, carga ausencias y el plan de acción de ellas.
 - Los datos viven en una base Supabase con seguridad por fila: el servidor sólo entrega a cada usuario las filas de sus sucursales.

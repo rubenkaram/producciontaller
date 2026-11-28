@@ -1271,10 +1271,7 @@ $('#fLogin').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
   const {data,error}=await sb.auth.signInWithPassword({email,password:PASE});
   if(!error){ await enter(data.user); return; }
   if(!/invalid/i.test(error.message)){ authErr(error.message); return; }
-  // Usuario que todavía tiene su clave vieja (o email no registrado): se manda un link de una sola vez.
-  const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-  if(r.error){ authErr(/rate|limit|seconds/i.test(r.error.message)?'Se pidieron muchos links seguidos. Esperá unos minutos y probá de nuevo.':r.error.message); return; }
-  authErr('Es tu primer ingreso sin clave: te mandamos un link a '+email+'. Abrilo una sola vez y desde ahí entrás sólo con el email. Si no llega, revisá spam o pedile acceso al administrador.'); });
+  authErr('Ese email no está habilitado. Pedile acceso al administrador.'); });
 $('#fFirst').addEventListener('submit',async e=>{ e.preventDefault(); authErr();
   const {data,error}=await sb.auth.signUp({email:$('#faEmail').value.trim().toLowerCase(),password:PASE,options:{data:{nombre:$('#faNombre').value.trim()}}});
   if(error){ authErr(error.message); return; }
