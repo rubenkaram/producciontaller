@@ -35,3 +35,8 @@ Sistema web multiusuario para medir utilización, eficiencia, productividad, mon
 - Si una línea no tiene horas trabajadas, se toman las facturadas.
 - Monto: total de la hoja "Tiempos y montos" repartido según las horas facturadas de cada operario.
 - Vehículos: órdenes de reparación distintas.
+
+## Costo de mano de obra (sólo administrador)
+- Rubros: Garantías y campañas = comprobantes CIPW; Chapa y pintura = CHAPA1 y PINT1; Accesorios = ACCE1; Servicios generales = el resto.
+- Costo del rubro = sueldos de la sucursal × horas del rubro ÷ horas totales de la sucursal.
+- Los sueldos se guardan cifrados con una clave propia que no está en el código ni en la base. Nunca escribir sueldos en este repositorio: es público.

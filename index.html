@@ -111,6 +111,12 @@ table.plan select,table.plan input{font-size:12.5px;padding:3px 5px}
 .planhead{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:8px;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .planhead h4{border:0!important;margin:0!important;padding:0!important}
 .est-Cumplida td{opacity:.65} .tag{font-size:11px;color:var(--muted)}
+/* costos de mano de obra */
+.kpi.rub .val{font-size:30px} .kpi.rub{border-top:4px solid var(--rc,var(--accent))}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--rc)}
+#tSue input[type=text]{width:100%;min-width:200px} #tSue input.n{width:150px;text-align:right}
+#suePaste{width:100%;min-height:120px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;font-family:var(--f-mono);font-size:12.5px}
+#v-costos tr.suc td{font-weight:600;background:var(--accent-soft)}
 /* reporte individual */
 .indiv{display:flex;flex-direction:column;gap:14px}
 .indiv + .indiv{margin-top:36px;padding-top:24px;border-top:3px solid var(--ink)}
@@ -135,7 +141,7 @@ tr.me td{font-weight:700;background:var(--accent-soft)}
   header.top,nav,.noprint,.toast{display:none!important}
   body{background:#fff;color:#000}
   .report{border:0;padding:0;max-width:none}
-  section.view:not(#v-reporte){display:none!important}
+  section.view:not(#v-reporte):not(#v-costos){display:none!important}
 }
 body.locked header.top, body.locked main{display:none}
 #auth{min-height:100vh;display:grid;place-items:center;padding-block:40px}
@@ -194,6 +200,7 @@ body.locked header.top, body.locked main{display:none}
       <button data-v="evolucion">Evolución</button>
       <button data-v="reporte">Reporte ejecutivo</button>
       <button data-v="ausencias">Ausencias</button>
+      <button data-v="costos" data-admin>Costo mano de obra</button>
       <button data-v="config" data-admin>Operarios y feriados</button>
       <button data-v="datos" data-admin>Cargar datos</button>
       <button data-v="usuarios" data-admin>Usuarios y permisos</button>
@@ -287,6 +294,38 @@ body.locked header.top, body.locked main{display:none}
     <div class="panel"><h3>Ausencias registradas (período elegido)</h3><div class="tbl-wrap"><table id="tAus"></table></div></div>
     <div class="panel"><h3>Horas de ausencia por motivo</h3><div class="chartbox"><canvas id="chAus"></canvas></div><div class="tbl-wrap"><table id="tAusSum"></table></div></div>
   </div>
+</section>
+
+<!-- COSTOS -->
+<section class="view" id="v-costos" hidden>
+  <div class="row" style="justify-content:space-between"><h2 id="coTitle"></h2><button class="btn ghost noprint" id="coPrint" type="button">Imprimir / guardar PDF</button></div>
+  <div id="coMsg"></div>
+  <div class="panel noprint" id="coLock">
+    <h3 id="coLockT"></h3>
+    <p class="note" id="coLockN"></p>
+    <form id="fSueKey" class="row" autocomplete="off">
+      <label>Clave de sueldos<input type="password" id="sueK1" autocomplete="off" required style="background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px"></label>
+      <label id="sueK2L">Repetir la clave<input type="password" id="sueK2" autocomplete="off" style="background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px"></label>
+      <button class="btn" type="submit" id="sueKBtn"></button>
+      <button class="btn danger" type="button" id="sueReset">Olvidé la clave: borrar los sueldos cargados</button>
+    </form>
+  </div>
+  <div class="kpis" id="coKpis"></div>
+  <div class="panel"><h3>Reparto por sucursal y rubro</h3><div class="tbl-wrap"><table id="tCo"></table></div>
+    <p class="note">Costo = sueldos de la sucursal × (horas del rubro ÷ horas totales de la sucursal). Si una línea tiene 0 horas trabajadas, se toman las facturadas. El total suma los costos de cada sucursal.</p>
+    <p class="note">Garantías y campañas: comprobantes CIPW, aunque el trabajo sea de chapa o accesorios. Chapa y pintura: CHAPA1 y PINT1. Accesorios: ACCE1. Servicios generales: todo lo demás.</p></div>
+  <div class="panel noprint" id="suePanel">
+    <h3 id="sueTitle"></h3>
+    <div id="sueBody">
+      <div class="tbl-wrap"><table id="tSue"></table></div>
+      <div class="row" style="margin:10px 0"><button class="btn" id="sueSave" type="button">Guardar sueldos</button><button class="btn ghost" id="sueAdd" type="button">Agregar persona</button><button class="btn ghost" id="sueCopy" type="button">Copiar del último mes cargado</button></div>
+      <label class="note" for="suePaste">O pegá la planilla desde Excel (CUIL, nombre, importe, sucursal). El CUIL no se guarda.</label>
+      <textarea id="suePaste" spellcheck="false" placeholder="20123456789&#9;JUAN PEREZ&#9;$ 1.000.000,00&#9;la rioja"></textarea>
+      <div class="row"><button class="btn ghost" id="suePasteBtn" type="button">Pasar a la tabla</button></div>
+    </div>
+  </div>
+  <div class="panel"><h3>Costo por rubro, mes a mes</h3><div class="chartbox" id="coEvBox"><canvas id="chCo"></canvas></div><div class="tbl-wrap"><table id="tCoEv"></table></div></div>
+  <div class="panel"><h3>Horas por operario y rubro</h3><div class="tbl-wrap"><table id="tCoOp"></table></div></div>
 </section>
 
 <!-- CONFIG -->
@@ -409,6 +448,9 @@ const HOL2026 = [
  ['2026-11-23','Día de la Soberanía Nacional',1],['2026-12-07','Día no laborable turístico',0],['2026-12-08','Inmaculada Concepción',1],['2026-12-25','Navidad',1]];
 
 let DB;
+const RX_CHAPA=/^\s*(CHAPA1|PINT1)(?![A-Z0-9])/i, RX_ACCE=/^\s*ACCE1(?![A-Z0-9])/i;
+// Sueldos: en la base sólo hay texto cifrado (filas 'sueldos' y 'sueldos:AAAA-MM' de config). Lo descifrado vive en memoria, fuera de DB, y no va al respaldo.
+const SUE={enc:{},key:null,data:{},draft:null,draftYm:null};
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nf1 = new Intl.NumberFormat('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -452,7 +494,8 @@ async function loadRemote(){
     DB=blankDB();
     const g=(cfg.find(c=>c.id==='global')||{}).datos||{};
     if(g.hol) DB.hol=g.hol; if(g.tg) DB.cfg.tg=g.tg; if(g.base) DB.cfg.base=g.base; if(g.vh) DB.cfg.vh=g.vh;
-    DB.rows=lin.map(r=>[idxOf('S',r.suc),idxOf('T',r.taller),idxOf('O',r.operario),r.ff,r.fo||r.ff,idxOf('W',r.tipo),+r.cargo,+r.ht,+r.hf,r.comp||'',+r.monto]);
+    DB.rows=lin.map(r=>{ const [tipo,trab='']=String(r.tipo||'').split(TRAB_SEP); return [idxOf('S',r.suc),idxOf('T',r.taller),idxOf('O',r.operario),r.ff,r.fo||r.ff,idxOf('W',tipo),+r.cargo,+r.ht,+r.hf,r.comp||'',+r.monto,trab]; });
+    SUE.enc={}; if(isAdmin()) cfg.forEach(c=>{ if(c.id.startsWith('sueldos')) SUE.enc[c.id]=c.datos; }); await sueDecrypt();
     for(const o of ops){ const d=o.datos||{}; DB.ops[idxOf('O',o.nombre)]={base:idxOf('S',o.suc),on:d.on!==false,hd:+d.hd||9,dw:+d.dw||5,alta:d.alta||'',baja:d.baja||''}; }
     const missing=[]; const before=new Set(Object.keys(DB.ops)); if(isAdmin()) ensureOps();
     Object.keys(DB.ops).forEach(o=>{ if(!before.has(o)) missing.push(+o); });
@@ -486,7 +529,8 @@ function planSucCode(amb){
   if(amb.startsWith('Operario ')){ const n=amb.slice(9); const o=Object.keys(DB.ops).find(k=>opName(+k)===n); return o!=null?codeOf(DB.ops[o].base):null; }
   return null;
 }
-function lineObj(r,D){ return {suc_code:String(D.S[r[0]]).split(' - ')[0].trim(),suc:D.S[r[0]],taller:D.T[r[1]],operario:D.O[r[2]],ff:r[3],fo:r[4]||r[3],tipo:D.W[r[5]],cargo:r[6],ht:r[7],hf:r[8],comp:r[9],monto:Math.round((r[10]||0)*100)/100}; }
+const TRAB_SEP=' ¦ '; // el código de la columna Trabajo se guarda a continuación del tipo, en la misma columna de la base
+function lineObj(r,D){ return {suc_code:String(D.S[r[0]]).split(' - ')[0].trim(),suc:D.S[r[0]],taller:D.T[r[1]],operario:D.O[r[2]],ff:r[3],fo:r[4]||r[3],tipo:D.W[r[5]]+(r[11]?TRAB_SEP+r[11]:''),cargo:r[6],ht:r[7],hf:r[8],comp:r[9],monto:Math.round((r[10]||0)*100)/100}; }
 async function insertChunks(table, objs, label){
   for(let i=0;i<objs.length;i+=500){ busy(`${label} ${nf0.format(Math.min(i+500,objs.length))} de ${nf0.format(objs.length)}…`); await q(sb.from(table).insert(objs.slice(i,i+500))); }
 }
@@ -495,7 +539,7 @@ function nextMonth(ym){ let [y,m]=ym.split('-').map(Number); m++; if(m>12){m=1;y
 async function migrate(old){
   if(!old || !old.rows || !old.dict) throw new Error('El archivo no es un respaldo válido.');
   const D=old.dict, rates=old.rates||{};
-  const rows=old.rows.map(r=>{ const x=r.slice(0,10); const rt=(rates[r[3].slice(0,7)]||[0,0,0])[r[6]]||0; x[10]= r[10]!=null ? r[10] : r[8]*rt; return x; });
+  const rows=old.rows.map(r=>{ const x=r.slice(0,10); const rt=(rates[r[3].slice(0,7)]||[0,0,0])[r[6]]||0; x[10]= r[10]!=null ? r[10] : r[8]*rt; x[11]=r[11]||''; return x; });
   busy('Reemplazando datos del DMS…');
   try{
     await q(sb.from('lineas').delete().gte('id',0));
@@ -1061,6 +1105,10 @@ function parseWorkbook(buf){
   if(!found) throw new Error('No encontré la hoja "Rendimiento de operarios" (columnas Operario, Fecha factura y Horas facturadas).');
   const col=n=>found.h.indexOf(n);
   const C={s:col('sucursal'),t:col('taller'),o:col('operario'),ff:col('fecha factura'),fo:col('fecha de salida de or'),w:col('tipo de trabajo'),fac:col('nro. factura'),ht:col('horas trabajadas'),hf:col('horas facturadas'),or:col('comprobante')};
+  // Columna con el código de trabajo: la que contiene CHAPA1 / PINT1 / ACCE1; si no hay ninguno, la titulada "Trabajo"
+  const hits={}; for(let i=found.hi+1;i<found.aoa.length;i++) (found.aoa[i]||[]).forEach((v,c)=>{ if(typeof v==='string' && (RX_CHAPA.test(v)||RX_ACCE.test(v))) hits[c]=(hits[c]||0)+1; });
+  const best=Object.entries(hits).sort((a,b)=>b[1]-a[1])[0];
+  C.tr = best ? +best[0] : found.h.findIndex(x=>/^(c[oó]d(igo|\.)?\s*(de\s*)?)?trabajo$/.test(x));
   const D={S:[],T:[],O:[],W:[]};
   const idx=(k,v)=>{ v=String(v??'').trim()||'SIN TIPO'; let i=D[k].indexOf(v); if(i<0){ D[k].push(v); i=D[k].length-1; } return i; };
   const rows=[];
@@ -1071,7 +1119,7 @@ function parseWorkbook(buf){
     const fac=String(r[C.fac]??'').toUpperCase();
     const cargo = fac.startsWith('CIPW')?1 : fac.startsWith('CIC')?2 : 0;
     const num=x=>{ const n=typeof x==='number'?x:parseFloat(String(x??'0').replace(',','.')); return isFinite(n)?Math.round(n*100)/100:0; };
-    rows.push([idx('S',suc),idx('T',r[C.t]),idx('O',op),ff,parseDate(r[C.fo])||ff,idx('W',r[C.w]),cargo,num(r[C.ht]),num(r[C.hf]),String(r[C.or]??'').trim()]);
+    rows.push([idx('S',suc),idx('T',r[C.t]),idx('O',op),ff,parseDate(r[C.fo])||ff,idx('W',r[C.w]),cargo,num(r[C.ht]),num(r[C.hf]),String(r[C.or]??'').trim(),0,C.tr>=0?(String(r[C.tr]??'').trim().split(/\s+/)[0].toUpperCase().slice(0,30)||'-'):'']);
   }
   if(!rows.length) throw new Error('El archivo no tiene líneas de trabajo con operario y fecha de factura.');
   const mon=[0,0,0]; let hasM=false;
@@ -1082,11 +1130,11 @@ function parseWorkbook(buf){
       const c=/PW|GARANT/.test(n)?1:/INTERN/.test(n)?2:0; mon[c]+=+r[mc]||0; hasM=true; } }
   const hf=[0,0,0]; rows.forEach(r=>hf[r[6]]+=r[8]);
   const rate=hf.map((h,i)=>h?mon[i]/h:0);
-  return {D,rows,rate:hasM?rate:null,mon};
+  return {D,rows,rate:hasM?rate:null,mon,hasTrab:C.tr>=0};
 }
 async function importFile(file){
   try{
-    const {D,rows,rate,mon}=parseWorkbook(await file.arrayBuffer());
+    const {D,rows,rate,mon,hasTrab}=parseWorkbook(await file.arrayBuffer());
     const mode=$('#impMode').value; const ms=monthsIn(rows);
     rows.forEach(r=>r[10]= rate ? r[8]*rate[r[6]] : 0);
     try{
@@ -1097,7 +1145,7 @@ async function importFile(file){
       await q(sb.from('cargas').insert({archivo:file.name,meses:ms,n:rows.length,monto:mon.reduce((a,b)=>a+b,0),modo:mode==='all'?'reemplazo total':'reemplazo de meses'}));
     } finally { busy(); }
     await loadRemote(); refreshAll();
-    $('#impMsg').innerHTML=`<p class="chip good" style="margin-top:10px">Cargadas ${nf0.format(rows.length)} líneas de ${ms[0]} a ${ms[ms.length-1]}. Monto del DMS: ${money(mon.reduce((a,b)=>a+b,0))}.</p>`+(rate?'':'<p class="chip warn">El archivo no trae la hoja "Tiempos y montos": esos meses quedan sin monto.</p>');
+    $('#impMsg').innerHTML=`<p class="chip good" style="margin-top:10px">Cargadas ${nf0.format(rows.length)} líneas de ${ms[0]} a ${ms[ms.length-1]}. Monto del DMS: ${money(mon.reduce((a,b)=>a+b,0))}.</p>`+(rate?'':'<p class="chip warn">El archivo no trae la hoja "Tiempos y montos": esos meses quedan sin monto.</p>')+(hasTrab?'':'<p class="chip warn">El archivo no trae la columna "Trabajo": el costo por rubro queda estimado por tipo de trabajo.</p>');
     toast('Reporte cargado');
   }catch(e){ $('#impMsg').innerHTML=`<p class="chip crit" style="margin-top:10px">${esc(e.message)}</p>`; }
 }
@@ -1107,7 +1155,7 @@ let VIEW='tablero';
 function render(){
   buildIndex();
   if(VIEW==='tablero') renderTablero(); else if(VIEW==='evolucion') renderEvolucion(); else if(VIEW==='reporte') renderReporte();
-  else if(VIEW==='ausencias') renderAusencias(); else if(VIEW==='config') renderConfig(); else if(VIEW==='datos') renderDatos(); else if(VIEW==='usuarios') renderUsuarios();
+  else if(VIEW==='ausencias') renderAusencias(); else if(VIEW==='config') renderConfig(); else if(VIEW==='datos') renderDatos(); else if(VIEW==='usuarios') renderUsuarios(); else if(VIEW==='costos') renderCostos();
 }
 function refreshAll(){ buildIndex(); fillFilters(); render(); }
 function show(v){ VIEW=v; document.querySelectorAll('section.view').forEach(s=>s.hidden=s.id!=='v-'+v); document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v)); render(); }
@@ -1177,6 +1225,112 @@ $('#btnPrint').onclick=()=>window.print();
 $('#btnCopyRep').onclick=()=>{ const t=$('#report').innerText+planText(); navigator.clipboard?.writeText(t).then(()=>toast('Texto copiado'),()=>{ const r=document.createRange(); r.selectNodeContents($('#report')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Texto seleccionado: copialo con Ctrl+C'); }); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render());
 new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+
+/* ---------- COSTO DE MANO DE OBRA ---------- */
+const RUB=['Servicios generales','Accesorios','Garantías y campañas','Chapa y pintura'], RUBC=['--c1','--c2','--c3','--c4'];
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function sueDerive(clave,salt){ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']); }
+async function sueEnc(key,obj){ const iv=crypto.getRandomValues(new Uint8Array(12)); return {iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj))))}; }
+async function sueDec(key,d){ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(d.iv)},key,ub64(d.ct)))); }
+async function sueDecrypt(){
+  SUE.data={}; if(!SUE.key) return;
+  let bad=0;
+  for(const [id,d] of Object.entries(SUE.enc)) if(id.startsWith('sueldos:')){ try{ SUE.data[id.slice(8)]=await sueDec(SUE.key,d); }catch(_){ bad++; } }
+  if(bad) toast('Hay meses de sueldos guardados con otra clave: no se pudieron leer.');
+}
+function parseImporte(t){ t=String(t??'').replace(/[^\d.,]/g,''); if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.'); else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,''); const n=parseFloat(t); return isFinite(n)?Math.round(n*100)/100:0; }
+function sucFromText(t){ t=String(t||'').toLowerCase(); const f=rx=>DB.dict.S.findIndex(n=>rx.test(n)); let i=-1;
+  if(/quick/.test(t)) i=f(/quick/i); else if(/cat/.test(t)) i=f(/catamarca/i); else if(/rioja|central/.test(t)) i=f(/central/i);
+  return i>=0?codeOf(i):''; }
+function parseSueldos(txt){
+  const out=[], bad=[];
+  for(const ln of String(txt).split(/\r?\n/)){ if(!ln.trim()||/apellido y nombre/i.test(ln)) continue;
+    const m=ln.trim().match(/^(?:\d{2}-?\d{8}-?\d\s+)?(\D+?)\s*\$?\s*(\d[\d.,]*)\s*(.*)$/);
+    if(m && parseImporte(m[2])>0) out.push({n:m[1].replace(/\s+/g,' ').replace(/\$/g,'').trim(),s:sucFromText(m[3]),i:parseImporte(m[2])}); else bad.push(ln.trim()); }
+  return {out,bad};
+}
+const fmtImp=v=>v?new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v):'';
+/* horas por mes, sucursal (de la línea) y rubro; opera sobre todas las líneas, no sólo operarios activos */
+function costIndex(){
+  const di=DB.cfg.base==='o'?4:3, conCod=new Set(); DB.rows.forEach(r=>{ if(r[11]) conCod.add(r[di].slice(0,7)); });
+  const H={}, O=[];
+  for(const r of DB.rows){ const ym=r[di].slice(0,7), tipo=DB.dict.W[r[5]]||'', h=r[7]!==0?r[7]:r[8];
+    const chapa=r[11]?RX_CHAPA.test(r[11]):/^B - /.test(tipo), acce=r[11]?RX_ACCE.test(r[11]):/^A - /.test(tipo);
+    const k=r[6]===1?2:chapa?3:acce?1:0, sc=codeOf(r[0]);
+    ((H[ym]=H[ym]||{})[sc]=H[ym][sc]||[0,0,0,0])[k]+=h; O.push([ym,sc,r[2],k,h]); }
+  return {H,O,est:new Set(Object.keys(H).filter(ym=>DB.rows.some(r=>r[di].startsWith(ym)&&!r[11]))),conCod};
+}
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const masa=(ym,sc)=>sum((SUE.data[ym]||[]).filter(p=>p.s===sc).map(p=>p.i));
+function costAgg(H,months,codes){ // sólo suma costo en los meses y sucursales con sueldos
+  const R={}; for(const sc of codes){ const a=R[sc]={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0,falta:[],sinHoras:0};
+    for(const ym of months){ const h=H[ym]?.[sc]||[0,0,0,0], t=sum(h), m=masa(ym,sc); h.forEach((v,i)=>a.h[i]+=v);
+      if(m&&t>0){ a.masa+=m; h.forEach((v,i)=>{ a.hc[i]+=v; a.c[i]+=m*v/t; }); } else if(m) a.sinHoras+=m; else if(t) a.falta.push(ym); } }
+  return R; }
+const ymName=ym=>`${MES3[+ym.slice(5)-1]} ${ym.slice(0,4)}`;
+function renderCostos(){
+  if(!isAdmin()) return;
+  const open=!!SUE.key, first=!SUE.enc.sueldos, months=periodMonths(), {H,O,est,conCod}=costIndex();
+  const all=allSucCodes(), list=F.s==='all'?all:all.filter(([c])=>c===codeOf(F.s)), name=Object.fromEntries(all), codes=list.map(x=>x[0]);
+  $('#coTitle').textContent='Costo de mano de obra · '+periodLabel()+(F.s==='all'?'':' · '+sucName(F.s));
+  $('#coLock').hidden=open; $('#sueK2L').hidden=!first; $('#sueK2').required=first; $('#sueReset').hidden=first;
+  $('#coLockT').textContent=first?'Creá la clave de sueldos':'Ingresá la clave de sueldos';
+  $('#coLockN').textContent=first?'Los sueldos se guardan cifrados y sólo se ven con esta clave. Usá al menos 10 caracteres y anotala: no se puede recuperar.':'Las horas se ven siempre. Los importes aparecen al ingresar la clave.';
+  $('#sueKBtn').textContent=first?'Crear clave':'Ver costos';
+  const R=costAgg(H,months,codes), T={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0}; codes.forEach(c=>{ ['h','hc','c'].forEach(k=>R[c][k].forEach((v,i)=>T[k][i]+=v)); T.masa+=R[c].masa; });
+  const msg=[], es=months.filter(m=>est.has(m));
+  if(es.length) msg.push(`<p class="note"><span class="chip warn">Estimado</span> ${es.map(ymName).join(', ')}: ${es.some(m=>conCod.has(m))?'hay líneas cargadas':'se cargó'} sin el código de la columna Trabajo. Chapa y accesorios salen del tipo de trabajo. Volvé a subir el Excel en "Cargar datos" para el dato exacto.</p>`);
+  if(open) codes.forEach(c=>{ if(R[c].falta.length) msg.push(`<p class="note"><span class="chip neutral">Sin sueldos</span> ${esc(name[c])}: ${R[c].falta.map(ymName).join(', ')}. No entra en los costos.</p>`);
+    if(R[c].sinHoras) msg.push(`<p class="note"><span class="chip crit">Sin horas</span> ${esc(name[c])}: hay ${money(R[c].sinHoras)} de sueldos en meses sin horas cargadas. No se repartió.</p>`); });
+  $('#coMsg').innerHTML=msg.join('');
+  const hay=open&&T.masa>0, base=hay?T.hc:T.h, tb=sum(base);
+  $('#coKpis').innerHTML=(hay?`<div class="kpi main"><span class="lbl">Sueldos repartidos</span><span class="val" style="font-size:30px">${money(T.masa)}</span><span class="foot">${hrs(tb)} h · ${money(T.masa/tb)} por hora</span></div>`:'')
+    +RUB.map((n,i)=>`<div class="kpi rub" style="--rc:var(${RUBC[i]})"><span class="lbl">${n}</span><span class="val">${hay?money(T.c[i]):pct(tb?base[i]/tb*100:0)}</span><span class="foot">${hay?pct(T.c[i]/T.masa*100)+' del costo · ':''}${hrs(base[i])} h</span></div>`).join('');
+  $('#tCo').innerHTML=`<tr><th>Rubro</th><th class="n">Horas</th><th class="n">% de horas</th><th class="n">Costo</th></tr>`+list.map(([c,n])=>{ const a=R[c], parcial=a.masa>0&&a.falta.length>0, h=a.masa>0?a.hc:a.h, t=sum(h);
+    return `<tr class="suc"><td>${esc(n)}${parcial?' (sólo meses con sueldos)':''}</td><td class="n">${hrs(t)}</td><td class="n">${t?'100,0 %':'–'}</td><td class="n">${a.masa?money(a.masa):open?'Faltan sueldos':'–'}</td></tr>`
+      +RUB.map((r,i)=>`<tr style="--rc:var(${RUBC[i]})"><td style="padding-left:20px"><i class="dot"></i>${r}</td><td class="n">${hrs(h[i])}</td><td class="n">${pct(t?h[i]/t*100:null)}</td><td class="n">${a.masa?money(a.c[i]):'–'}</td></tr>`).join(''); }).join('')
+    +(hay&&codes.length>1?`<tr class="tot"><td>Total con sueldos cargados</td><td class="n">${hrs(tb)}</td><td class="n">100,0 %</td><td class="n">${money(T.masa)}</td></tr>`:'');
+  // evolución
+  const ev=ymList(F.y).map(ym=>{ const r=costAgg(H,[ym],codes); return {ym,c:RUB.map((_,i)=>sum(codes.map(c=>r[c].c[i]))),m:sum(codes.map(c=>r[c].masa))}; }).filter(x=>x.m>0);
+  $('#coEvBox').hidden=!ev.length;
+  $('#tCoEv').innerHTML=ev.length?`<tr><th>Mes</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+ev.map(x=>`<tr><td>${ymName(x.ym)}</td>${x.c.map(v=>`<td class="n">${money(v)}</td>`).join('')}<td class="n">${money(x.m)}</td></tr>`).join(''):`<tr><td class="note">${open?'Todavía no hay sueldos cargados en '+F.y+'.':'Ingresá la clave de sueldos para ver los importes.'}</td></tr>`;
+  if(ev.length) mkChart('chCo',{type:'bar',data:{labels:ev.map(x=>ymName(x.ym)),datasets:RUB.map((r,i)=>({label:r,data:ev.map(x=>x.c[i]),backgroundColor:css(RUBC[i]),maxBarThickness:70}))},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>mm(v)}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${money(c.raw)}`}}}}});
+  else if(charts.chCo){ charts.chCo.destroy(); delete charts.chCo; }
+  const P={}; O.forEach(([ym,sc,o,k,h])=>{ if(months.includes(ym)&&codes.includes(sc)) (P[sc+'|'+o]=P[sc+'|'+o]||[0,0,0,0])[k]+=h; });
+  $('#tCoOp').innerHTML=`<tr><th>Operario</th><th>Sucursal del trabajo</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+Object.entries(P).sort((a,b)=>a[0].split('|')[0].localeCompare(b[0].split('|')[0])||sum(b[1])-sum(a[1])).map(([k,h])=>{ const [sc,o]=k.split('|'); return `<tr><td>${esc(opName(+o))}</td><td>${esc(name[sc])}</td>${h.map(v=>`<td class="n">${hrs(v)}</td>`).join('')}<td class="n">${hrs(sum(h))}</td></tr>`; }).join('');
+  // carga de sueldos
+  $('#suePanel').hidden=!open; if(!open) return;
+  const ym=F.m==='all'?null:months[0]; $('#sueBody').hidden=!ym; $('#sueTitle').textContent=ym?'Sueldos de '+periodLabel():'Para cargar sueldos, elegí un mes arriba';
+  if(ym && SUE.draftYm!==ym){ SUE.draftYm=ym; SUE.draft=(SUE.data[ym]||[]).map(p=>({...p})); $('#suePaste').value=''; }
+  if(ym) renderSueldos();
+}
+function renderSueldos(){
+  const all=allSucCodes(), d=SUE.draft;
+  $('#tSue').innerHTML=`<tr><th>Nombre</th><th>Sucursal</th><th class="n">Sueldo $</th><th></th></tr>`+(d.length?d.map((p,i)=>`<tr><td><input type="text" data-sue="${i}" data-k="n" aria-label="Nombre" value="${esc(p.n)}"></td><td><select data-sue="${i}" data-k="s" aria-label="Sucursal"><option value="">Elegir…</option>${all.map(([c,n])=>`<option value="${c}" ${c===p.s?'selected':''}>${esc(n)}</option>`).join('')}</select></td><td class="n"><input type="text" inputmode="decimal" class="n" data-sue="${i}" data-k="i" aria-label="Sueldo" value="${fmtImp(p.i)}"></td><td><button class="btn danger" type="button" data-sue-del="${i}">Quitar</button></td></tr>`).join('')+`<tr class="tot"><td colspan="2">Total</td><td class="n">${money(sum(d.map(p=>p.i)))}</td><td></td></tr>`:`<tr><td colspan="4" class="note">No hay sueldos cargados en este mes.</td></tr>`);
+}
+$('#tSue').addEventListener('change',e=>{ const t=e.target; if(t.dataset.sue==null) return; SUE.draft[+t.dataset.sue][t.dataset.k]=t.dataset.k==='i'?parseImporte(t.value):t.value.trim(); if(t.dataset.k==='i') renderSueldos(); });
+$('#tSue').addEventListener('click',e=>{ const b=e.target.closest('[data-sue-del]'); if(b){ SUE.draft.splice(+b.dataset.sueDel,1); renderSueldos(); } });
+$('#sueAdd').onclick=()=>{ SUE.draft.push({n:'',s:F.s==='all'?'':codeOf(F.s),i:0}); renderSueldos(); };
+$('#sueCopy').onclick=()=>{ const m=Object.keys(SUE.data).filter(k=>k<SUE.draftYm&&SUE.data[k].length).sort().pop(); if(!m){ toast('No hay un mes anterior con sueldos.'); return; } SUE.draft=SUE.data[m].map(p=>({...p})); renderSueldos(); toast('Copiado de '+ymName(m)+'. Corregí los importes y guardá.'); };
+$('#suePasteBtn').onclick=()=>{ const {out,bad}=parseSueldos($('#suePaste').value); if(!out.length){ toast('No encontré nombres con importe en lo pegado.'); return; }
+  // reemplaza a quien ya está en la tabla; el resto se conserva
+  const key=p=>p.n.toUpperCase(); out.forEach(p=>{ const i=SUE.draft.findIndex(x=>key(x)===key(p)); if(i>=0) SUE.draft[i]={...p,s:p.s||SUE.draft[i].s}; else SUE.draft.push(p); });
+  $('#suePaste').value=bad.join('\n'); renderSueldos(); toast(bad.length?`${out.length} leídos. Quedaron ${bad.length} renglones sin interpretar.`:`${out.length} personas en la tabla. Revisá y guardá.`); };
+$('#sueSave').onclick=async()=>{ const d=SUE.draft.filter(p=>p.n||p.i), ym=SUE.draftYm;
+  if(d.some(p=>!p.s||!(p.i>0))){ toast('A cada persona le hace falta sucursal y sueldo.'); return; }
+  const datos=await sueEnc(SUE.key,d); await q(sb.from('config').upsert({id:'sueldos:'+ym,datos})); SUE.enc['sueldos:'+ym]=datos; SUE.data[ym]=d; SUE.draftYm=null; render(); toast('Sueldos de '+ymName(ym)+' guardados'); };
+$('#fSueKey').addEventListener('submit',async e=>{ e.preventDefault(); const k=$('#sueK1').value;
+  if(!SUE.enc.sueldos){
+    if(k.length<10){ toast('La clave debe tener al menos 10 caracteres.'); return; } if(k!==$('#sueK2').value){ toast('Las dos claves no coinciden.'); return; }
+    const salt=crypto.getRandomValues(new Uint8Array(16)), key=await sueDerive(k,salt), datos={salt:b64(salt),...await sueEnc(key,'ok')};
+    await q(sb.from('config').insert({id:'sueldos',datos})); SUE.enc.sueldos=datos; SUE.key=key;
+  } else { const m=SUE.enc.sueldos; try{ const key=await sueDerive(k,ub64(m.salt)); await sueDec(key,m); SUE.key=key; }catch(_){ toast('La clave no es correcta.'); return; } }
+  e.target.reset(); SUE.draftYm=null; await sueDecrypt(); render(); });
+$('#sueReset').onclick=async e=>{ const b=e.target; if(!b.classList.contains('armed')){ const t=b.textContent; b.classList.add('armed'); b.textContent='Confirmar: se borran todos los meses'; setTimeout(()=>{ b.classList.remove('armed'); b.textContent=t; },4000); return; }
+  await q(sb.from('config').delete().like('id','sueldos%')); SUE.enc={}; SUE.data={}; SUE.key=null; render(); toast('Sueldos borrados. Creá una clave nueva.'); };
+$('#coPrint').onclick=()=>window.print();
 
 
 /* ---------- usuarios y permisos ---------- */
