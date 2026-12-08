@@ -39,4 +39,4 @@ Sistema web multiusuario para medir utilización, eficiencia, productividad, mon
 ## Costo de mano de obra (sólo administrador)
 - Rubros: Garantías y campañas = comprobantes CIPW; Chapa y pintura = CHAPA1 y PINT1; Accesorios = ACCE1; Servicios generales = el resto.
 - Costo del rubro = sueldos de la sucursal × horas del rubro ÷ horas totales de la sucursal.
-- Los sueldos se guardan cifrados con una clave propia que no está en el código ni en la base. Nunca escribir sueldos en este repositorio: es público.
+- La base guarda sólo el total de sueldos por sucursal y mes. El detalle por persona queda en el navegador donde se carga. Nunca escribir sueldos en este repositorio: es público.
