@@ -301,6 +301,12 @@ body.locked header.top, body.locked main{display:none}
 <!-- COSTOS -->
 <section class="view" id="v-costos" hidden>
   <div class="row" style="justify-content:space-between"><h2 id="coTitle"></h2><button class="btn ghost noprint" id="coPrint" type="button">Imprimir / guardar PDF</button></div>
+  <div class="panel noprint"><div class="row">
+    <label>Período del cálculo<select id="coPer"><option value="1">1 mes</option><option value="2">2 meses</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="y">Todo el año</option><option value="c">Elegir desde y hasta</option></select></label>
+    <label id="coDesdeL" hidden>Desde<select id="coDesde"></select></label>
+    <label id="coHastaL" hidden>Hasta<select id="coHasta"></select></label>
+    <span class="note" id="coPerN"></span>
+  </div></div>
   <div id="coMsg"></div>
   <div class="kpis" id="coKpis"></div>
   <div class="panel"><h3>Reparto por sucursal y rubro</h3><div class="tbl-wrap"><table id="tCo"></table></div>
@@ -317,7 +323,7 @@ body.locked header.top, body.locked main{display:none}
       <div class="row"><button class="btn ghost" id="suePasteBtn" type="button">Pasar a la tabla</button></div>
     </div>
   </div>
-  <div class="panel"><h3>Costo por rubro, mes a mes</h3><div class="chartbox" id="coEvBox"><canvas id="chCo"></canvas></div><div class="tbl-wrap"><table id="tCoEv"></table></div></div>
+  <div class="panel"><h3 id="coEvT">Costo por rubro, mes a mes</h3><div class="chartbox" id="coEvBox"><canvas id="chCo"></canvas></div><div class="tbl-wrap"><table id="tCoEv"></table></div></div>
   <div class="panel"><h3 id="coOpT"></h3><div id="coOp"></div><p class="note" id="coOpN" hidden>En el acumulado, el costo suma el cálculo de cada mes con sueldos cargados.</p></div>
 </section>
 
@@ -1258,16 +1264,43 @@ function costAgg(H,months,codes){ // sólo suma costo en los meses y sucursales 
       if(m&&t>0){ a.masa+=m; h.forEach((v,i)=>{ a.hc[i]+=v; a.c[i]+=m*v/t; }); } else if(m) a.sinHoras+=m; else if(t) a.falta.push(ym); } }
   return R; }
 const ymName=ym=>`${MES3[+ym.slice(5)-1]} ${ym.slice(0,4)}`;
+/* período propio de esta pantalla: N meses que terminan en el mes elegido arriba, todo el año, o desde/hasta */
+const CO={r:'1',d:null,h:null};
+const ymAdd=(ym,n)=>{ const t=+ym.slice(0,4)*12+(+ym.slice(5)-1)+n; return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`; };
+const ymRange=(a,b)=>{ const L=[]; for(let m=a;m<=b;m=ymAdd(m,1)) L.push(m); return L; };
+const coFin=()=>`${F.y}-${String(F.m==='all'?lastMonthWithData(F.y):F.m).padStart(2,'0')}`;
+const coModo=()=>CO.r==='1'&&F.m==='all'?'y':CO.r;
+function coMonths(){ const r=coModo(), fin=coFin();
+  if(r==='y') return ymList(F.y).slice(0,lastMonthWithData(F.y));
+  if(r==='c') return ymRange(CO.d,CO.h);
+  return ymRange(ymAdd(fin,1-r),fin); }
+function coLabel(ms){ const a=ms[0], b=ms[ms.length-1]; if(ms.length===1) return `${MESES[+a.slice(5)-1]} ${a.slice(0,4)}`;
+  return `${a.slice(0,4)===b.slice(0,4)?MES3[+a.slice(5)-1]:ymName(a)}–${ymName(b)} (${ms.length} meses)`; }
+function coControles(H){ // completa el selector; si cambian los datos, desde/hasta quedan dentro de lo cargado
+  const r=coModo(), k=Object.keys(H).sort(), fin=coFin(), L=k.length?ymRange(k[0],k[k.length-1]):[fin];
+  if(!L.includes(CO.h)) CO.h=L.includes(fin)?fin:L[L.length-1];
+  if(!L.includes(CO.d)) CO.d=CO.h.slice(0,4)+'-01'<L[0]?L[0]:CO.h.slice(0,4)+'-01';
+  if(CO.d>CO.h) CO.d=CO.h;
+  $('#coPer').value=r; $('#coDesdeL').hidden=$('#coHastaL').hidden=r!=='c';
+  [['#coDesde',CO.d],['#coHasta',CO.h]].forEach(([id,v])=>{ $(id).innerHTML=L.map(m=>`<option value="${m}" ${m===v?'selected':''}>${ymName(m)}</option>`).join(''); });
+  $('#coPerN').textContent=r==='c'||r==='y'?'':r==='1'?'Es el mes elegido arriba.':`Termina en ${ymName(fin)}. Para cambiarlo, elegí otro mes arriba.`;
+}
+$('#coPer').onchange=e=>{ CO.r=e.target.value; if(CO.r==='1'&&F.m==='all'){ F.m=lastMonthWithData(F.y); fillFilters(); } render(); };
+$('#coDesde').onchange=e=>{ CO.d=e.target.value; if(CO.h<CO.d) CO.h=CO.d; render(); };
+$('#coHasta').onchange=e=>{ CO.h=e.target.value; if(CO.d>CO.h) CO.d=CO.h; render(); };
 function renderCostos(){
   if(!isAdmin()) return;
-  const months=periodMonths(), {H,O,est,conCod}=costIndex();
+  const idx=costIndex(); coControles(idx.H);
+  const months=coMonths(), label=coLabel(months), {H,O,est,conCod}=idx;
   const all=allSucCodes(), list=F.s==='all'?all:all.filter(([c])=>c===codeOf(F.s)), name=Object.fromEntries(all), codes=list.map(x=>x[0]);
-  $('#coTitle').textContent='Costo de mano de obra · '+periodLabel()+(F.s==='all'?'':' · '+sucName(F.s));
+  $('#coTitle').textContent='Costo de mano de obra · '+label+(F.s==='all'?'':' · '+sucName(F.s));
   const R=costAgg(H,months,codes), T={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0}; codes.forEach(c=>{ ['h','hc','c'].forEach(k=>R[c][k].forEach((v,i)=>T[k][i]+=v)); T.masa+=R[c].masa; });
   const msg=[], es=months.filter(m=>est.has(m));
   if(es.length) msg.push(`<p class="note"><span class="chip warn">Estimado</span> ${es.map(ymName).join(', ')}: ${es.some(m=>conCod.has(m))?'hay líneas cargadas':'se cargó'} sin el código de la columna Trabajo. Chapa y accesorios salen del tipo de trabajo. Volvé a subir el Excel en "Cargar datos" para el dato exacto.</p>`);
   codes.forEach(c=>{ if(R[c].falta.length) msg.push(`<p class="note"><span class="chip neutral">Sin sueldos</span> ${esc(name[c])}: ${R[c].falta.map(ymName).join(', ')}. No entra en los costos.</p>`);
     if(R[c].sinHoras) msg.push(`<p class="note"><span class="chip crit">Sin horas</span> ${esc(name[c])}: hay ${money(R[c].sinHoras)} de sueldos en meses sin horas cargadas. No se repartió.</p>`); });
+  const vac=months.filter(m=>!codes.some(c=>sum(H[m]?.[c]||[0])>0));
+  if(vac.length) msg.push(`<p class="note"><span class="chip neutral">Sin horas</span> ${vac.map(ymName).join(', ')}: no hay datos del taller cargados. No suma en el período.</p>`);
   $('#coMsg').innerHTML=msg.join('');
   const hay=T.masa>0, base=hay?T.hc:T.h, tb=sum(base);
   $('#coKpis').innerHTML=(hay?`<div class="kpi main"><span class="lbl">Sueldos repartidos</span><span class="val" style="font-size:30px">${money(T.masa)}</span><span class="foot">${hrs(tb)} h · ${money(T.masa/tb)} por hora</span></div>`:'')
@@ -1277,9 +1310,10 @@ function renderCostos(){
       +RUB.map((r,i)=>`<tr style="--rc:var(${RUBC[i]})"><td style="padding-left:20px"><i class="dot"></i>${r}</td><td class="n">${hrs(h[i])}</td><td class="n">${pct(t?h[i]/t*100:null)}</td><td class="n">${a.masa?money(a.c[i]):'–'}</td></tr>`).join(''); }).join('')
     +(hay&&codes.length>1?`<tr class="tot"><td>Total con sueldos cargados</td><td class="n">${hrs(tb)}</td><td class="n">100,0 %</td><td class="n">${money(T.masa)}</td></tr>`:'');
   // evolución
-  const ev=ymList(F.y).map(ym=>{ const r=costAgg(H,[ym],codes); return {ym,c:RUB.map((_,i)=>sum(codes.map(c=>r[c].c[i]))),m:sum(codes.map(c=>r[c].masa))}; }).filter(x=>x.m>0);
+  const evM=months.length>1?months:ymList(F.y); $('#coEvT').textContent='Costo por rubro, mes a mes · '+(months.length>1?label:F.y);
+  const ev=evM.map(ym=>{ const r=costAgg(H,[ym],codes); return {ym,c:RUB.map((_,i)=>sum(codes.map(c=>r[c].c[i]))),m:sum(codes.map(c=>r[c].masa))}; }).filter(x=>x.m>0);
   $('#coEvBox').hidden=!ev.length;
-  $('#tCoEv').innerHTML=ev.length?`<tr><th>Mes</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+ev.map(x=>`<tr><td>${ymName(x.ym)}</td>${x.c.map(v=>`<td class="n">${money(v)}</td>`).join('')}<td class="n">${money(x.m)}</td></tr>`).join(''):`<tr><td class="note">Todavía no hay sueldos cargados en ${F.y}.</td></tr>`;
+  $('#tCoEv').innerHTML=ev.length?`<tr><th>Mes</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+ev.map(x=>`<tr><td>${ymName(x.ym)}</td>${x.c.map(v=>`<td class="n">${money(v)}</td>`).join('')}<td class="n">${money(x.m)}</td></tr>`).join(''):`<tr><td class="note">Todavía no hay sueldos cargados en ${months.length>1?'este período':F.y}.</td></tr>`;
   if(ev.length) mkChart('chCo',{type:'bar',data:{labels:ev.map(x=>ymName(x.ym)),datasets:RUB.map((r,i)=>({label:r,data:ev.map(x=>x.c[i]),backgroundColor:css(RUBC[i]),maxBarThickness:70}))},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>mm(v)}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${money(c.raw)}`}}}}});
   else if(charts.chCo){ charts.chCo.destroy(); delete charts.chCo; }
   const P={}; O.forEach(([ym,sc,o,k,h])=>{ if(months.includes(ym)&&codes.includes(sc)){ const x=P[sc]=P[sc]||{}; (x[o]=x[o]||[0,0,0,0])[k]+=h; } });
@@ -1291,7 +1325,7 @@ function renderCostos(){
       +Object.entries(P[c]).sort((x,y)=>sum(y[1])-sum(x[1])).map(([o,h])=>`<tr><td>${esc(opName(+o))}</td>${h.map(v=>`<td class="n">${hrs(v)}</td>`).join('')}<td class="n">${hrs(sum(h))}</td></tr>`).join('')
       +`<tr class="tot"><td>Total de horas</td>${a.h.map(v=>`<td class="n">${hrs(v)}</td>`).join('')}<td class="n">${hrs(t)}</td></tr></table></div>`; }).join('');
   // carga de sueldos
-  const ym=F.m==='all'?null:months[0]; $('#sueBody').hidden=!ym; $('#sueTitle').textContent=ym?'Sueldos de '+periodLabel():'Para cargar sueldos, elegí un mes arriba';
+  const ym=F.m==='all'?null:coFin(); $('#sueBody').hidden=!ym; $('#sueTitle').textContent=ym?'Sueldos de '+periodLabel():'Para cargar sueldos, elegí un mes arriba';
   if(ym && SUE.draftYm!==ym){ SUE.draftYm=ym; SUE.draft=sueDetalle(ym).map(p=>({...p})); $('#suePaste').value=''; }
   if(ym) renderSueldos();
 }
