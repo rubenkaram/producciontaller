@@ -305,7 +305,7 @@ body.locked header.top, body.locked main{display:none}
     <label>Período del cálculo<select id="coPer"><option value="1">1 mes</option><option value="2">2 meses</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="y">Todo el año</option><option value="c">Elegir desde y hasta</option></select></label>
     <label id="coDesdeL" hidden>Desde<select id="coDesde"></select></label>
     <label id="coHastaL" hidden>Hasta<select id="coHasta"></select></label>
-    <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:7px"><input type="checkbox" id="coEst"> Estimar los meses sin sueldos con el mes cargado más cercano</label>
+    <label>Meses sin sueldos cargados<select id="coBase"></select></label>
     <span class="note" id="coPerN"></span>
   </div></div>
   <div id="coMsg"></div>
@@ -1259,18 +1259,18 @@ function costIndex(){
 }
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const masa=(ym,sc)=>+(SUE.tot[ym]?.[sc])||0;
-function masaCerca(ym,sc){ // sueldos del mes cargado más cercano (a igual distancia, el anterior)
-  const n=x=>+x.slice(0,4)*12+ +x.slice(5), k=Object.keys(SUE.tot).filter(m=>masa(m,sc)>0).sort((a,b)=>Math.abs(n(a)-n(ym))-Math.abs(n(b)-n(ym))||(a<b?-1:1))[0];
-  return k?masa(k,sc):0; }
+/* mes cuyos sueldos se usan en los meses sin cargar: noviembre 2026 salvo que se elija otro; si no está cargado, el último */
+const sueMeses=()=>Object.keys(SUE.tot).filter(m=>Object.values(SUE.tot[m]||{}).some(v=>+v>0)).sort();
+function coBase(){ if(CO.base==='no') return null; const k=sueMeses(); return k.includes(CO.base)?CO.base:k[k.length-1]||null; }
 /* h: horas de todo el período; hc y c: horas y costo de los meses con sueldos (o estimados, si está marcado) */
-function costAgg(H,months,codes){
+function costAgg(H,months,codes){ const base=coBase();
   const R={}; for(const sc of codes){ const a=R[sc]={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0,falta:[],estim:[],sinHoras:0};
-    for(const ym of months){ const h=H[ym]?.[sc]||[0,0,0,0], t=sum(h); let m=masa(ym,sc); if(!m&&t>0&&CO.est&&(m=masaCerca(ym,sc))) a.estim.push(ym); h.forEach((v,i)=>a.h[i]+=v);
+    for(const ym of months){ const h=H[ym]?.[sc]||[0,0,0,0], t=sum(h); let m=masa(ym,sc); if(!m&&t>0&&base&&(m=masa(base,sc))) a.estim.push(ym); h.forEach((v,i)=>a.h[i]+=v);
       if(m&&t>0){ a.masa+=m; h.forEach((v,i)=>{ a.hc[i]+=v; a.c[i]+=m*v/t; }); } else if(m) a.sinHoras+=m; else if(t) a.falta.push(ym); } }
   return R; }
 const ymName=ym=>`${MES3[+ym.slice(5)-1]} ${ym.slice(0,4)}`;
 /* período propio de esta pantalla: N meses que terminan en el mes elegido arriba, todo el año, o desde/hasta */
-const CO={r:'1',d:null,h:null,est:false};
+const CO={r:'1',d:null,h:null,base:'2026-11'};
 const ymAdd=(ym,n)=>{ const t=+ym.slice(0,4)*12+(+ym.slice(5)-1)+n; return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`; };
 const ymRange=(a,b)=>{ const L=[]; for(let m=a;m<=b;m=ymAdd(m,1)) L.push(m); return L; };
 const coFin=()=>`${F.y}-${String(F.m==='all'?lastMonthWithData(F.y):F.m).padStart(2,'0')}`;
@@ -1286,12 +1286,13 @@ function coControles(H){ // completa el selector; si cambian los datos, desde/ha
   if(!L.includes(CO.h)) CO.h=L.includes(fin)?fin:L[L.length-1];
   if(!L.includes(CO.d)) CO.d=CO.h.slice(0,4)+'-01'<L[0]?L[0]:CO.h.slice(0,4)+'-01';
   if(CO.d>CO.h) CO.d=CO.h;
+  const b=coBase(); $('#coBase').innerHTML=sueMeses().reverse().map(m=>`<option value="${m}" ${m===b?'selected':''}>Usar los sueldos de ${ymName(m)}</option>`).join('')+`<option value="no" ${b?'':'selected'}>No estimar</option>`;
   $('#coPer').value=r; $('#coDesdeL').hidden=$('#coHastaL').hidden=r!=='c';
   [['#coDesde',CO.d],['#coHasta',CO.h]].forEach(([id,v])=>{ $(id).innerHTML=L.map(m=>`<option value="${m}" ${m===v?'selected':''}>${ymName(m)}</option>`).join(''); });
   $('#coPerN').textContent=r==='c'||r==='y'?'':r==='1'?'Es el mes elegido arriba.':`Termina en ${ymName(fin)}. Para cambiarlo, elegí otro mes arriba.`;
 }
 $('#coPer').onchange=e=>{ CO.r=e.target.value; if(CO.r==='1'&&F.m==='all'){ F.m=lastMonthWithData(F.y); fillFilters(); } render(); };
-$('#coEst').onchange=e=>{ CO.est=e.target.checked; render(); };
+$('#coBase').onchange=e=>{ CO.base=e.target.value; render(); };
 $('#coDesde').onchange=e=>{ CO.d=e.target.value; if(CO.h<CO.d) CO.h=CO.d; render(); };
 $('#coHasta').onchange=e=>{ CO.h=e.target.value; if(CO.d>CO.h) CO.d=CO.h; render(); };
 function renderCostos(){
@@ -1305,7 +1306,7 @@ function renderCostos(){
   if(es.length) msg.push(`<p class="note"><span class="chip warn">Estimado</span> ${es.map(ymName).join(', ')}: ${es.some(m=>conCod.has(m))?'hay líneas cargadas':'se cargó'} sin el código de la columna Trabajo. Chapa y accesorios salen del tipo de trabajo. Volvé a subir el Excel en "Cargar datos" para el dato exacto.</p>`);
   codes.forEach(c=>{ const a=R[c], nh=months.filter(m=>sum(H[m]?.[c]||[0])>0).length;
     if(a.falta.length) msg.push(a.masa?`<p class="note"><span class="chip crit">Costo incompleto</span> ${esc(name[c])}: el costo es de ${nh-a.falta.length} de ${nh} meses. Faltan los sueldos de ${a.falta.map(ymName).join(', ')}. Las horas sí son de todo el período.</p>`:`<p class="note"><span class="chip neutral">Sin sueldos</span> ${esc(name[c])}: ${a.falta.map(ymName).join(', ')}. No entra en los costos.</p>`);
-    if(a.estim.length) msg.push(`<p class="note"><span class="chip warn">Costo estimado</span> ${esc(name[c])}: ${a.estim.map(ymName).join(', ')}. Se usaron los sueldos del mes cargado más cercano.</p>`);
+    if(a.estim.length) msg.push(`<p class="note"><span class="chip warn">Costo estimado</span> ${esc(name[c])}: ${a.estim.map(ymName).join(', ')}. Se usaron los sueldos de ${ymName(coBase())}.</p>`);
     if(R[c].sinHoras) msg.push(`<p class="note"><span class="chip crit">Sin horas</span> ${esc(name[c])}: hay ${money(R[c].sinHoras)} de sueldos en meses sin horas cargadas. No se repartió.</p>`); });
   const vac=months.filter(m=>!codes.some(c=>sum(H[m]?.[c]||[0])>0));
   if(vac.length) msg.push(`<p class="note"><span class="chip neutral">Sin horas</span> ${vac.map(ymName).join(', ')}: no hay datos del taller cargados. No suma en el período.</p>`);
