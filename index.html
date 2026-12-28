@@ -305,6 +305,7 @@ body.locked header.top, body.locked main{display:none}
     <label>Período del cálculo<select id="coPer"><option value="1">1 mes</option><option value="2">2 meses</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option><option value="y">Todo el año</option><option value="c">Elegir desde y hasta</option></select></label>
     <label id="coDesdeL" hidden>Desde<select id="coDesde"></select></label>
     <label id="coHastaL" hidden>Hasta<select id="coHasta"></select></label>
+    <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:7px"><input type="checkbox" id="coEst"> Estimar los meses sin sueldos con el mes cargado más cercano</label>
     <span class="note" id="coPerN"></span>
   </div></div>
   <div id="coMsg"></div>
@@ -1258,14 +1259,18 @@ function costIndex(){
 }
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const masa=(ym,sc)=>+(SUE.tot[ym]?.[sc])||0;
-function costAgg(H,months,codes){ // sólo suma costo en los meses y sucursales con sueldos
-  const R={}; for(const sc of codes){ const a=R[sc]={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0,falta:[],sinHoras:0};
-    for(const ym of months){ const h=H[ym]?.[sc]||[0,0,0,0], t=sum(h), m=masa(ym,sc); h.forEach((v,i)=>a.h[i]+=v);
+function masaCerca(ym,sc){ // sueldos del mes cargado más cercano (a igual distancia, el anterior)
+  const n=x=>+x.slice(0,4)*12+ +x.slice(5), k=Object.keys(SUE.tot).filter(m=>masa(m,sc)>0).sort((a,b)=>Math.abs(n(a)-n(ym))-Math.abs(n(b)-n(ym))||(a<b?-1:1))[0];
+  return k?masa(k,sc):0; }
+/* h: horas de todo el período; hc y c: horas y costo de los meses con sueldos (o estimados, si está marcado) */
+function costAgg(H,months,codes){
+  const R={}; for(const sc of codes){ const a=R[sc]={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0,falta:[],estim:[],sinHoras:0};
+    for(const ym of months){ const h=H[ym]?.[sc]||[0,0,0,0], t=sum(h); let m=masa(ym,sc); if(!m&&t>0&&CO.est&&(m=masaCerca(ym,sc))) a.estim.push(ym); h.forEach((v,i)=>a.h[i]+=v);
       if(m&&t>0){ a.masa+=m; h.forEach((v,i)=>{ a.hc[i]+=v; a.c[i]+=m*v/t; }); } else if(m) a.sinHoras+=m; else if(t) a.falta.push(ym); } }
   return R; }
 const ymName=ym=>`${MES3[+ym.slice(5)-1]} ${ym.slice(0,4)}`;
 /* período propio de esta pantalla: N meses que terminan en el mes elegido arriba, todo el año, o desde/hasta */
-const CO={r:'1',d:null,h:null};
+const CO={r:'1',d:null,h:null,est:false};
 const ymAdd=(ym,n)=>{ const t=+ym.slice(0,4)*12+(+ym.slice(5)-1)+n; return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`; };
 const ymRange=(a,b)=>{ const L=[]; for(let m=a;m<=b;m=ymAdd(m,1)) L.push(m); return L; };
 const coFin=()=>`${F.y}-${String(F.m==='all'?lastMonthWithData(F.y):F.m).padStart(2,'0')}`;
@@ -1286,6 +1291,7 @@ function coControles(H){ // completa el selector; si cambian los datos, desde/ha
   $('#coPerN').textContent=r==='c'||r==='y'?'':r==='1'?'Es el mes elegido arriba.':`Termina en ${ymName(fin)}. Para cambiarlo, elegí otro mes arriba.`;
 }
 $('#coPer').onchange=e=>{ CO.r=e.target.value; if(CO.r==='1'&&F.m==='all'){ F.m=lastMonthWithData(F.y); fillFilters(); } render(); };
+$('#coEst').onchange=e=>{ CO.est=e.target.checked; render(); };
 $('#coDesde').onchange=e=>{ CO.d=e.target.value; if(CO.h<CO.d) CO.h=CO.d; render(); };
 $('#coHasta').onchange=e=>{ CO.h=e.target.value; if(CO.d>CO.h) CO.d=CO.h; render(); };
 function renderCostos(){
@@ -1297,24 +1303,26 @@ function renderCostos(){
   const R=costAgg(H,months,codes), T={h:[0,0,0,0],hc:[0,0,0,0],c:[0,0,0,0],masa:0}; codes.forEach(c=>{ ['h','hc','c'].forEach(k=>R[c][k].forEach((v,i)=>T[k][i]+=v)); T.masa+=R[c].masa; });
   const msg=[], es=months.filter(m=>est.has(m));
   if(es.length) msg.push(`<p class="note"><span class="chip warn">Estimado</span> ${es.map(ymName).join(', ')}: ${es.some(m=>conCod.has(m))?'hay líneas cargadas':'se cargó'} sin el código de la columna Trabajo. Chapa y accesorios salen del tipo de trabajo. Volvé a subir el Excel en "Cargar datos" para el dato exacto.</p>`);
-  codes.forEach(c=>{ if(R[c].falta.length) msg.push(`<p class="note"><span class="chip neutral">Sin sueldos</span> ${esc(name[c])}: ${R[c].falta.map(ymName).join(', ')}. No entra en los costos.</p>`);
+  codes.forEach(c=>{ const a=R[c], nh=months.filter(m=>sum(H[m]?.[c]||[0])>0).length;
+    if(a.falta.length) msg.push(a.masa?`<p class="note"><span class="chip crit">Costo incompleto</span> ${esc(name[c])}: el costo es de ${nh-a.falta.length} de ${nh} meses. Faltan los sueldos de ${a.falta.map(ymName).join(', ')}. Las horas sí son de todo el período.</p>`:`<p class="note"><span class="chip neutral">Sin sueldos</span> ${esc(name[c])}: ${a.falta.map(ymName).join(', ')}. No entra en los costos.</p>`);
+    if(a.estim.length) msg.push(`<p class="note"><span class="chip warn">Costo estimado</span> ${esc(name[c])}: ${a.estim.map(ymName).join(', ')}. Se usaron los sueldos del mes cargado más cercano.</p>`);
     if(R[c].sinHoras) msg.push(`<p class="note"><span class="chip crit">Sin horas</span> ${esc(name[c])}: hay ${money(R[c].sinHoras)} de sueldos en meses sin horas cargadas. No se repartió.</p>`); });
   const vac=months.filter(m=>!codes.some(c=>sum(H[m]?.[c]||[0])>0));
   if(vac.length) msg.push(`<p class="note"><span class="chip neutral">Sin horas</span> ${vac.map(ymName).join(', ')}: no hay datos del taller cargados. No suma en el período.</p>`);
   $('#coMsg').innerHTML=msg.join('');
-  const hay=T.masa>0, base=hay?T.hc:T.h, tb=sum(base);
-  $('#coKpis').innerHTML=(hay?`<div class="kpi main"><span class="lbl">Sueldos repartidos</span><span class="val" style="font-size:30px">${money(T.masa)}</span><span class="foot">${hrs(tb)} h · ${money(T.masa/tb)} por hora</span></div>`:'')
-    +RUB.map((n,i)=>`<div class="kpi rub" style="--rc:var(${RUBC[i]})"><span class="lbl">${n}</span><span class="val">${hay?money(T.c[i]):pct(tb?base[i]/tb*100:0)}</span><span class="foot">${hay?pct(T.c[i]/T.masa*100)+' del costo · ':''}${hrs(base[i])} h</span></div>`).join('');
-  $('#tCo').innerHTML=`<tr><th>Rubro</th><th class="n">Horas</th><th class="n">% de horas</th><th class="n">Costo</th></tr>`+list.map(([c,n])=>{ const a=R[c], parcial=a.masa>0&&a.falta.length>0, h=a.masa>0?a.hc:a.h, t=sum(h);
-    return `<tr class="suc"><td>${esc(n)}${parcial?' (sólo meses con sueldos)':''}</td><td class="n">${hrs(t)}</td><td class="n">${t?'100,0 %':'–'}</td><td class="n">${a.masa?money(a.masa):'Faltan sueldos'}</td></tr>`
+  const hay=T.masa>0, base=T.h, tb=sum(base), thc=sum(T.hc), hayEst=codes.some(c=>R[c].estim.length);
+  $('#coKpis').innerHTML=(hay?`<div class="kpi main"><span class="lbl">Sueldos repartidos${hayEst?' (con estimados)':''}</span><span class="val" style="font-size:30px">${money(T.masa)}</span><span class="foot">${thc<tb-.05?`Con sueldos: ${hrs(thc)} de ${hrs(tb)} h`:`${hrs(tb)} h`} · ${money(T.masa/thc)} por hora</span></div>`:'')
+    +RUB.map((n,i)=>`<div class="kpi rub" style="--rc:var(${RUBC[i]})"><span class="lbl">${n}</span><span class="val">${hay?money(T.c[i]):pct(tb?base[i]/tb*100:0)}</span><span class="foot">${hay?pct(T.c[i]/T.masa*100)+' del costo · ':''}${hrs(base[i])} h${hay&&tb?` (${pct(base[i]/tb*100)} de las horas)`:''}</span></div>`).join('');
+  $('#tCo').innerHTML=`<tr><th>Rubro</th><th class="n">Horas</th><th class="n">% de horas</th><th class="n">Costo</th></tr>`+list.map(([c,n])=>{ const a=R[c], parcial=a.masa>0&&a.falta.length>0, h=a.h, t=sum(h);
+    return `<tr class="suc"><td>${esc(n)}${parcial?' (costo incompleto)':''}</td><td class="n">${hrs(t)}</td><td class="n">${t?'100,0 %':'–'}</td><td class="n">${a.masa?money(a.masa):'Faltan sueldos'}</td></tr>`
       +RUB.map((r,i)=>`<tr style="--rc:var(${RUBC[i]})"><td style="padding-left:20px"><i class="dot"></i>${r}</td><td class="n">${hrs(h[i])}</td><td class="n">${pct(t?h[i]/t*100:null)}</td><td class="n">${a.masa?money(a.c[i]):'–'}</td></tr>`).join(''); }).join('')
-    +(hay&&codes.length>1?`<tr class="tot"><td>Total con sueldos cargados</td><td class="n">${hrs(tb)}</td><td class="n">100,0 %</td><td class="n">${money(T.masa)}</td></tr>`:'');
+    +(hay&&codes.length>1?`<tr class="tot"><td>Total${codes.some(c=>R[c].falta.length)?' (costo: sólo lo que tiene sueldos)':''}</td><td class="n">${hrs(tb)}</td><td class="n">100,0 %</td><td class="n">${money(T.masa)}</td></tr>`:'');
   // evolución
   const evM=months.length>1?months:ymList(F.y); $('#coEvT').textContent='Costo por rubro, mes a mes · '+(months.length>1?label:F.y);
-  const ev=evM.map(ym=>{ const r=costAgg(H,[ym],codes); return {ym,c:RUB.map((_,i)=>sum(codes.map(c=>r[c].c[i]))),m:sum(codes.map(c=>r[c].masa))}; }).filter(x=>x.m>0);
+  const ev=evM.map(ym=>{ const r=costAgg(H,[ym],codes); return {ym,c:RUB.map((_,i)=>sum(codes.map(c=>r[c].c[i]))),m:sum(codes.map(c=>r[c].masa)),e:codes.some(c=>r[c].estim.length)}; }).filter(x=>x.m>0);
   $('#coEvBox').hidden=!ev.length;
-  $('#tCoEv').innerHTML=ev.length?`<tr><th>Mes</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+ev.map(x=>`<tr><td>${ymName(x.ym)}</td>${x.c.map(v=>`<td class="n">${money(v)}</td>`).join('')}<td class="n">${money(x.m)}</td></tr>`).join(''):`<tr><td class="note">Todavía no hay sueldos cargados en ${months.length>1?'este período':F.y}.</td></tr>`;
-  if(ev.length) mkChart('chCo',{type:'bar',data:{labels:ev.map(x=>ymName(x.ym)),datasets:RUB.map((r,i)=>({label:r,data:ev.map(x=>x.c[i]),backgroundColor:css(RUBC[i]),maxBarThickness:70}))},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>mm(v)}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${money(c.raw)}`}}}}});
+  $('#tCoEv').innerHTML=ev.length?`<tr><th>Mes</th>${RUB.map(r=>`<th class="n">${r}</th>`).join('')}<th class="n">Total</th></tr>`+ev.map(x=>`<tr><td>${ymName(x.ym)}${x.e?' (estimado)':''}</td>${x.c.map(v=>`<td class="n">${money(v)}</td>`).join('')}<td class="n">${money(x.m)}</td></tr>`).join(''):`<tr><td class="note">Todavía no hay sueldos cargados en ${months.length>1?'este período':F.y}.</td></tr>`;
+  if(ev.length) mkChart('chCo',{type:'bar',data:{labels:ev.map(x=>ymName(x.ym)+(x.e?' (est.)':'')),datasets:RUB.map((r,i)=>({label:r,data:ev.map(x=>x.c[i]),backgroundColor:css(RUBC[i]),maxBarThickness:70}))},options:{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>mm(v)}}},plugins:{legend:{position:'bottom',labels:{color:css('--ink'),boxWidth:12}},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${money(c.raw)}`}}}}});
   else if(charts.chCo){ charts.chCo.destroy(); delete charts.chCo; }
   const P={}; O.forEach(([ym,sc,o,k,h])=>{ if(months.includes(ym)&&codes.includes(sc)){ const x=P[sc]=P[sc]||{}; (x[o]=x[o]||[0,0,0,0])[k]+=h; } });
   $('#coOpT').textContent=`Horas por operario y rubro · Aplicadas: ${hrs(sum(T.h))} h`; $('#coOpN').hidden=months.length<2;

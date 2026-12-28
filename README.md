@@ -39,5 +39,5 @@ Sistema web multiusuario para medir utilización, eficiencia, productividad, mon
 ## Costo de mano de obra (sólo administrador)
 - Rubros: Garantías y campañas = comprobantes CIPW; Chapa y pintura = CHAPA1 y PINT1; Accesorios = ACCE1; Servicios generales = el resto.
 - Costo del rubro = sueldos de la sucursal × horas del rubro ÷ horas totales de la sucursal.
-- Período del cálculo: 1, 2, 3, 6 o 12 meses que terminan en el mes elegido arriba, todo el año, o desde y hasta. El costo suma el cálculo de cada mes.
+- Período del cálculo: 1, 2, 3, 6 o 12 meses que terminan en el mes elegido arriba, todo el año, o desde y hasta. El costo suma el cálculo de cada mes. Las horas son siempre de todo el período; si a un mes le faltan sueldos, se avisa y se puede estimar con el mes cargado más cercano.
 - La base guarda sólo el total de sueldos por sucursal y mes. El detalle por persona queda en el navegador donde se carga. Nunca escribir sueldos en este repositorio: es público.
